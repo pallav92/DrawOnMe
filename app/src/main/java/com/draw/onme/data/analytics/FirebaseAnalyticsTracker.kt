@@ -74,6 +74,10 @@ class FirebaseAnalyticsTracker(
         firebaseAnalytics.logEvent(eventName, bundle)
     }
 
+    override fun setUserProperty(name: String, value: String?) {
+        firebaseAnalytics.setUserProperty(name, value)
+    }
+
     private fun mapToBundle(params: Map<String, Any>): Bundle {
         val bundle = Bundle()
         for ((key, value) in params) {

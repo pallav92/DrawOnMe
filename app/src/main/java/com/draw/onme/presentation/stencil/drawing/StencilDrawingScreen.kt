@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.draw.onme.data.repository.InMemoryStencilRepository
+import com.draw.onme.domain.analytics.AnalyticsEvents
 import com.draw.onme.domain.model.SavedArtwork
 import com.draw.onme.domain.model.Stencil
 import com.draw.onme.domain.repository.ArtworkRepository
@@ -135,6 +137,21 @@ fun StencilDrawingScreen(
     var showPupCoach by remember { mutableStateOf(false) }
     var showPupGreeting by remember { mutableStateOf(false) }
     var activeEvaluation by remember { mutableStateOf<StencilEvaluation?>(null) }
+    var hasStartedDrawing by rememberSaveable(currentStencilId) { mutableStateOf(false) }
+    val onCanvasAction: (ScribbleAction) -> Unit = { action ->
+        if (action is ScribbleAction.StartStroke && !hasStartedDrawing) {
+            hasStartedDrawing = true
+            tracker.trackEvent(
+                AnalyticsEvents.DRAWING_STARTED,
+                mapOf(
+                    AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.STENCIL,
+                    AnalyticsEvents.Params.STENCIL_ID to currentStencilId,
+                    AnalyticsEvents.Params.RESUMED_DRAFT to uiState.strokes.isNotEmpty()
+                )
+            )
+        }
+        viewModel.onAction(action)
+    }
 
     // Step-by-Step Guided Drawing state: -1 means "show all steps overview"
     var activeStepIndex by remember(currentStencilId) { mutableStateOf(0) }
@@ -218,7 +235,7 @@ fun StencilDrawingScreen(
         // 1. Drawing Canvas with Step-by-Step Guided Stencil Background
         ScribbleCanvas(
             uiState = uiState,
-            onAction = viewModel::onAction,
+            onAction = onCanvasAction,
             modifier = Modifier.fillMaxSize(),
             transformState = transformState,
             showBoundary = false,
@@ -334,8 +351,12 @@ fun StencilDrawingScreen(
                             onClick = {
                                 if (hasStrokes) {
                                     tracker.trackEvent(
-                                        "pin_to_fridge",
-                                        mapOf("stencil_id" to currentStencilId, "stroke_count" to uiState.strokes.size)
+                                        AnalyticsEvents.PIN_TO_FRIDGE,
+                                        mapOf(
+                                            AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.STENCIL,
+                                            AnalyticsEvents.Params.STENCIL_ID to currentStencilId,
+                                            AnalyticsEvents.Params.STROKE_COUNT to uiState.strokes.size
+                                        )
                                     )
                                     coroutineScope.launch {
                                         val artwork = SavedArtwork.createCropped(

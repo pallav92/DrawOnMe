@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.draw.onme.domain.analytics.AnalyticsEvents
 import com.draw.onme.domain.model.SavedArtwork
 import com.draw.onme.domain.repository.ArtworkRepository
 import com.draw.onme.domain.repository.BoardDraftRepository
@@ -82,7 +84,9 @@ fun ScribbleScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
+    val tracker = com.draw.onme.presentation.analytics.LocalAnalyticsTracker.current
     var showPinnedToast by remember { mutableStateOf(false) }
+    var hasStartedDrawing by rememberSaveable(boardId) { mutableStateOf(false) }
 
     LaunchedEffect(showPinnedToast) {
         if (showPinnedToast) {
@@ -93,7 +97,19 @@ fun ScribbleScreen(
 
     ScribbleScreenContent(
         uiState = uiState,
-        onAction = viewModel::onAction,
+        onAction = { action ->
+            if (action is ScribbleAction.StartStroke && !hasStartedDrawing) {
+                hasStartedDrawing = true
+                tracker.trackEvent(
+                    AnalyticsEvents.DRAWING_STARTED,
+                    mapOf(
+                        AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.FREE_SCRIBBLE,
+                        AnalyticsEvents.Params.RESUMED_DRAFT to uiState.strokes.isNotEmpty()
+                    )
+                )
+            }
+            viewModel.onAction(action)
+        },
         onNavigateBack = onNavigateBack,
         onPinToFridge = {
             if (artworkRepository != null && uiState.strokes.isNotEmpty()) {
@@ -199,7 +215,13 @@ fun ScribbleScreenContent(
                     IconButton(
                         onClick = {
                             if (hasStrokes) {
-                                tracker.trackEvent("pin_to_fridge", mapOf("stroke_count" to uiState.strokes.size))
+                                tracker.trackEvent(
+                                    AnalyticsEvents.PIN_TO_FRIDGE,
+                                    mapOf(
+                                        AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.FREE_SCRIBBLE,
+                                        AnalyticsEvents.Params.STROKE_COUNT to uiState.strokes.size
+                                    )
+                                )
                                 onPinToFridge()
                             } else {
                                 tracker.trackBlankPress("empty_canvas_save", "free_scribble")

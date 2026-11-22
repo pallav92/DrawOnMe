@@ -69,6 +69,12 @@ interface AnalyticsTracker {
      * @param params Key-value parameters.
      */
     fun trackEvent(eventName: String, params: Map<String, Any> = emptyMap())
+
+    /**
+     * Sets a user-scoped property used to segment journeys (must be registered in GA4 as a
+     * user-scoped custom dimension to appear in reports). A null value clears it.
+     */
+    fun setUserProperty(name: String, value: String?)
 }
 
 /**
@@ -86,4 +92,5 @@ object NoOpAnalyticsTracker : AnalyticsTracker {
     override fun trackPrint(artworkId: String, hasStencil: Boolean, strokeCount: Int) = Unit
     override fun trackBlankPress(target: String, screenName: String) = Unit
     override fun trackEvent(eventName: String, params: Map<String, Any>) = Unit
+    override fun setUserProperty(name: String, value: String?) = Unit
 }

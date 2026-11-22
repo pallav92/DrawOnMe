@@ -20,6 +20,7 @@ class FakeAnalyticsTracker : AnalyticsTracker {
     val prints = mutableListOf<PrintEvent>()
     val blankPresses = mutableListOf<BlankPressEvent>()
     val customEvents = mutableListOf<CustomEvent>()
+    val userProperties = mutableMapOf<String, String>()
 
     override fun trackScreenView(screenName: String, screenClass: String?) {
         screenViews.add(ScreenViewEvent(screenName, screenClass))
@@ -53,7 +54,12 @@ class FakeAnalyticsTracker : AnalyticsTracker {
         customEvents.add(CustomEvent(eventName, params))
     }
 
+    override fun setUserProperty(name: String, value: String?) {
+        if (value == null) userProperties.remove(name) else userProperties[name] = value
+    }
+
     fun clear() {
+        userProperties.clear()
         screenViews.clear()
         screenEngagements.clear()
         shares.clear()

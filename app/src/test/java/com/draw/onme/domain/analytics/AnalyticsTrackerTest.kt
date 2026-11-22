@@ -102,6 +102,39 @@ class AnalyticsTrackerTest {
     }
 
     @Test
+    fun `artworkCountBucket groups counts into coarse buckets`() {
+        assertEquals("0", AnalyticsEvents.artworkCountBucket(0))
+        assertEquals("1-4", AnalyticsEvents.artworkCountBucket(1))
+        assertEquals("1-4", AnalyticsEvents.artworkCountBucket(4))
+        assertEquals("5-19", AnalyticsEvents.artworkCountBucket(5))
+        assertEquals("5-19", AnalyticsEvents.artworkCountBucket(19))
+        assertEquals("20+", AnalyticsEvents.artworkCountBucket(20))
+        assertEquals("20+", AnalyticsEvents.artworkCountBucket(500))
+    }
+
+    @Test
+    fun `pin_to_fridge sources are distinct per creation screen`() {
+        val sources = listOf(
+            AnalyticsEvents.Sources.FREE_SCRIBBLE,
+            AnalyticsEvents.Sources.STENCIL,
+            AnalyticsEvents.Sources.COLORING
+        )
+        assertEquals(sources.size, sources.toSet().size)
+        assertEquals(AppScreen.FreeScribble.analyticsName, AnalyticsEvents.Sources.FREE_SCRIBBLE)
+        assertEquals(AppScreen.StencilDrawing("house").analyticsName, AnalyticsEvents.Sources.STENCIL)
+        assertEquals(AppScreen.ColoringStudio("page").analyticsName, AnalyticsEvents.Sources.COLORING)
+    }
+
+    @Test
+    fun `setUserProperty stores and clears values`() {
+        tracker.setUserProperty(AnalyticsEvents.UserProperties.ARTWORK_COUNT, "1-4")
+        assertEquals("1-4", tracker.userProperties[AnalyticsEvents.UserProperties.ARTWORK_COUNT])
+
+        tracker.setUserProperty(AnalyticsEvents.UserProperties.ARTWORK_COUNT, null)
+        assertTrue(AnalyticsEvents.UserProperties.ARTWORK_COUNT !in tracker.userProperties)
+    }
+
+    @Test
     fun `NoOpAnalyticsTracker executes safely without exceptions`() {
         NoOpAnalyticsTracker.trackScreenView("test")
         NoOpAnalyticsTracker.trackScreenEngagement("test", 10L)

@@ -29,8 +29,12 @@ import com.draw.onme.presentation.stencil.gallery.StencilGalleryScreen
 import java.io.File
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import com.draw.onme.data.analytics.FirebaseAnalyticsTracker
+import com.draw.onme.domain.analytics.AnalyticsEvents
 import com.draw.onme.domain.analytics.AnalyticsTracker
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.draw.onme.presentation.analytics.LocalAnalyticsTracker
 import com.draw.onme.presentation.analytics.TrackScreenEngagement
 
@@ -62,6 +66,13 @@ fun DrawOnMeApp(
     }
     val tracker: AnalyticsTracker = remember {
         analyticsTracker ?: FirebaseAnalyticsTracker.getInstance(context)
+    }
+
+    LaunchedEffect(repository, tracker) {
+        repository.observeArtworks()
+            .map { AnalyticsEvents.artworkCountBucket(it.size) }
+            .distinctUntilChanged()
+            .collect { tracker.setUserProperty(AnalyticsEvents.UserProperties.ARTWORK_COUNT, it) }
     }
 
     var backStack by androidx.compose.runtime.saveable.rememberSaveable(saver = AppScreen.BackStackSaver) {
