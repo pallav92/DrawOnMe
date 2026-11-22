@@ -1,7 +1,7 @@
 package com.draw.onme.domain.model
 
 /**
- * Mood and behavioral states of the AI mascot Pup.
+ * Mood and behavioral states of the mascot Pup.
  */
 enum class PupMood {
     /**
@@ -10,17 +10,12 @@ enum class PupMood {
     IDLE,
 
     /**
-     * Pup is analyzing the strokes and processing predictions.
-     */
-    THINKING,
-
-    /**
-     * Pup identified the drawing with high confidence (>= 80%) and wants to guess.
+     * Pup is happily bouncing, e.g. after being tapped to say hello.
      */
     EXCITED,
 
     /**
-     * The user confirmed Pup's guess or drew a high-scoring stencil drawing.
+     * The user drew a high-scoring stencil drawing.
      */
     PROUD,
 

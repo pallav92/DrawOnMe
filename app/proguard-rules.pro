@@ -21,13 +21,9 @@
 }
 -dontwarn androidx.room.paging.**
 
-# WorkManager (used transitively by ML Kit for model management)
+# WorkManager (kept in case a library pulls it in transitively)
 -keep class androidx.work.impl.WorkDatabase_Impl {
     public <init>();
 }
 -keep class androidx.work.impl.** { *; }
 -dontwarn androidx.work.impl.**
-
-# ML Kit Digital Ink Recognition
--keep class com.google.mlkit.** { *; }
--dontwarn com.google.mlkit.**

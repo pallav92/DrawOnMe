@@ -113,17 +113,10 @@ fun StencilDrawingScreen(
     boardDraftRepository: BoardDraftRepository? = null,
     boardId: String = ScribbleViewModel.stencilBoardId(stencilId),
     evaluator: StencilEvaluator = remember { GeometricStencilEvaluator() },
-    doodleClassifier: com.draw.onme.domain.classifier.DoodleClassifier? = null,
-    viewModel: ScribbleViewModel = run {
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val classifier = doodleClassifier ?: androidx.compose.runtime.remember(context) {
-            com.draw.onme.data.classifier.DoodleClassifierProvider.get(context)
-        }
-        viewModel(
-            key = "scribble_vm_$boardId",
-            factory = ScribbleViewModel.provideFactory(boardId, boardDraftRepository, classifier)
-        )
-    }
+    viewModel: ScribbleViewModel = viewModel(
+        key = "scribble_vm_$boardId",
+        factory = ScribbleViewModel.provideFactory(boardId, boardDraftRepository)
+    )
 ) {
     val allStencils = remember { repository.getStencils() }
     var currentStencilId by remember(stencilId) { mutableStateOf(stencilId) }
@@ -131,7 +124,6 @@ fun StencilDrawingScreen(
         allStencils.firstOrNull { it.id == currentStencilId } ?: repository.getStencilById(currentStencilId)
     }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val tracker = com.draw.onme.presentation.analytics.LocalAnalyticsTracker.current
@@ -143,7 +135,6 @@ fun StencilDrawingScreen(
     var showPupCoach by remember { mutableStateOf(false) }
     var showPupGreeting by remember { mutableStateOf(false) }
     var activeEvaluation by remember { mutableStateOf<StencilEvaluation?>(null) }
-    var recognizedByMlKit by remember { mutableStateOf(false) }
 
     // Step-by-Step Guided Drawing state: -1 means "show all steps overview"
     var activeStepIndex by remember(currentStencilId) { mutableStateOf(0) }
@@ -167,35 +158,16 @@ fun StencilDrawingScreen(
         }
     }
 
-    // Real-time evaluation and ML Kit recognition as child draws
+    // Real-time geometric evaluation against the stencil as the child draws
     LaunchedEffect(uiState.strokes) {
         if (stencil != null && uiState.strokes.isNotEmpty()) {
             val eval = evaluator.evaluate(stencil, uiState.strokes, STENCIL_CANVAS_SIZE)
             activeEvaluation = eval
-
-            try {
-                val classifier = doodleClassifier ?: com.draw.onme.data.classifier.DoodleClassifierProvider.get(context)
-                val predictions = classifier.classify(uiState.strokes)
-                val topMatch = predictions.firstOrNull()
-                val targetName = stencil.title.lowercase()
-                val targetId = stencil.id.lowercase()
-                val matched = topMatch != null && (
-                    topMatch.category.id.contains(targetId) ||
-                    targetId.contains(topMatch.category.id) ||
-                    targetName.contains(topMatch.category.displayName.lowercase()) ||
-                    topMatch.confidence >= 0.70f
-                )
-                recognizedByMlKit = matched
-            } catch (_: Exception) {
-                recognizedByMlKit = false
-            }
-
             if (eval.isGood) {
                 showPupCoach = true
             }
         } else {
             activeEvaluation = null
-            recognizedByMlKit = false
         }
     }
 
@@ -337,7 +309,7 @@ fun StencilDrawingScreen(
                                     val eval = evaluator.evaluate(stencil, uiState.strokes, STENCIL_CANVAS_SIZE)
                                     activeEvaluation = eval
                                     showPupCoach = true
-                                    if (eval.isGood || recognizedByMlKit) {
+                                    if (eval.isGood) {
                                         isGuideVisible = false
                                         showCelebration = true
                                     }
@@ -447,14 +419,8 @@ fun StencilDrawingScreen(
         }
 
         // 5. Non-overlapping Companion Pup (Positioned on Bottom-Start, elevated above bottom toolbar)
-        val isDrawingRecognized = (activeEvaluation?.isGood == true) || recognizedByMlKit
+        val isDrawingRecognized = activeEvaluation?.isGood == true
         val stencilText = when {
-            recognizedByMlKit && activeEvaluation != null && activeEvaluation!!.isGood -> {
-                "Spot on! 🌟"
-            }
-            recognizedByMlKit -> {
-                "I see it! 🎉"
-            }
             showPupCoach && activeEvaluation != null -> {
                 if (activeEvaluation!!.isGood) {
                     "Spot On! 🌟"
@@ -487,7 +453,7 @@ fun StencilDrawingScreen(
                         val eval = evaluator.evaluate(stencil, uiState.strokes, STENCIL_CANVAS_SIZE)
                         activeEvaluation = eval
                         showPupCoach = true
-                        if (eval.isGood || recognizedByMlKit) {
+                        if (eval.isGood) {
                             isGuideVisible = false
                             showCelebration = true
                         }

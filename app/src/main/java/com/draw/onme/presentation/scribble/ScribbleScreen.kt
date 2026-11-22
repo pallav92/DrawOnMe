@@ -75,17 +75,10 @@ fun ScribbleScreen(
     onNavigateBack: (() -> Unit)? = null,
     artworkRepository: ArtworkRepository? = null,
     boardDraftRepository: BoardDraftRepository? = null,
-    doodleClassifier: com.draw.onme.domain.classifier.DoodleClassifier? = null,
-    viewModel: ScribbleViewModel = run {
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val classifier = doodleClassifier ?: androidx.compose.runtime.remember(context) {
-            com.draw.onme.data.classifier.DoodleClassifierProvider.get(context)
-        }
-        viewModel(
-            key = "scribble_vm_$boardId",
-            factory = ScribbleViewModel.provideFactory(boardId, boardDraftRepository, classifier)
-        )
-    }
+    viewModel: ScribbleViewModel = viewModel(
+        key = "scribble_vm_$boardId",
+        factory = ScribbleViewModel.provideFactory(boardId, boardDraftRepository)
+    )
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
@@ -255,35 +248,11 @@ fun ScribbleScreenContent(
             }
         }
 
-        // Full Body Puppy with Wagging Tail and Comic Dialog Box
-        val identifiedText = when {
-            uiState.isPupGuessVisible && uiState.activePupGuess != null -> {
-                "${uiState.activePupGuess.category.displayName} ${uiState.activePupGuess.category.emoji}"
-            }
-            uiState.pupPraiseMessage != null -> {
-                uiState.pupPraiseMessage
-            }
-            showPupGreeting -> {
-                "Woof! 🎨🐾"
-            }
-            else -> null
-        }
-
+        // Full Body Puppy mascot: wags and says hello when tapped
         FullBodyPuppyWithDialog(
-            mood = uiState.pupMood,
-            dialogText = identifiedText,
-            onDialogClick = {
-                if (uiState.isPupGuessVisible) {
-                    onAction(ScribbleAction.ConfirmPupGuess)
-                }
-            },
-            onPupClick = {
-                if (uiState.isPupGuessVisible) {
-                    onAction(ScribbleAction.ConfirmPupGuess)
-                } else {
-                    showPupGreeting = true
-                }
-            },
+            mood = if (showPupGreeting) PupMood.EXCITED else PupMood.IDLE,
+            dialogText = if (showPupGreeting) "Woof! 🎨🐾" else null,
+            onPupClick = { showPupGreeting = true },
             width = 72.dp,
             height = 82.dp,
             modifier = Modifier
