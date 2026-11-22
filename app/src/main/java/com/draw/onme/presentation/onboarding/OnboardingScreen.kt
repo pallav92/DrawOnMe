@@ -229,7 +229,7 @@ private fun ParentReassuranceBadge(
             modifier = Modifier.size(16.dp)
         )
         Text(
-            text = "100% Offline • Child-Safe • Ad-Free",
+            text = "Works Offline • Child-Safe • Ad-Free",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
