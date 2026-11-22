@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artist's palette with paint dabs, for Free Color Mode. Same white halo and paint colors as
+     ic_coloring_mode_numbers so the pair reads as one set. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16,3.4C8.6,3.4 2.8,9 2.8,16C2.8,23 8.6,28.6 16,28.6C18,28.6 19.3,27.2 19.3,25.5C19.3,24.6 19,23.9 18.5,23.3C18.1,22.8 17.9,22.3 17.9,21.8C17.9,20.6 18.8,19.7 20,19.7H22.8C26.6,19.7 29.2,17.1 29.2,13.6C29.2,7.8 23.2,3.4 16,3.4Z"
+        android:strokeWidth="3"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFB9774A"
+        android:pathData="M16,3.4C8.6,3.4 2.8,9 2.8,16C2.8,23 8.6,28.6 16,28.6C18,28.6 19.3,27.2 19.3,25.5C19.3,24.6 19,23.9 18.5,23.3C18.1,22.8 17.9,22.3 17.9,21.8C17.9,20.6 18.8,19.7 20,19.7H22.8C26.6,19.7 29.2,17.1 29.2,13.6C29.2,7.8 23.2,3.4 16,3.4Z" />
+    <path
+        android:fillColor="#FFF7CF9B"
+        android:pathData="M16,3.4C8.6,3.4 2.8,8.3 2.8,14.6C2.8,21 8.6,26.4 16,26.4C17.9,26.4 19.3,26 19.2,24.8C19.1,24.2 18.9,23.8 18.5,23.3C18.1,22.8 17.9,22.3 17.9,21.8C17.9,20.6 18.8,18.2 20,18.2H22.8C26.6,18.2 29.2,16.2 29.2,13C29.2,7.8 23.2,3.4 16,3.4Z" />
+    <path
+        android:fillColor="#FFF4516C"
+        android:pathData="M5.9,15.6a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0z" />
+    <path
+        android:fillColor="#FFFFB300"
+        android:pathData="M8.9,9.6a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0z" />
+    <path
+        android:fillColor="#FF22A565"
+        android:pathData="M16.2,8.4a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0z" />
+    <path
+        android:fillColor="#FF2F7DF6"
+        android:pathData="M21.6,13a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10,21.3a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+</vector>

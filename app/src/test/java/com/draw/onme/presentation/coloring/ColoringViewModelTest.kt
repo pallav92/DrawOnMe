@@ -7,6 +7,7 @@ import com.draw.onme.domain.model.ColoringTool
 import com.draw.onme.domain.model.Point
 import com.draw.onme.domain.model.StrokeColor
 import com.draw.onme.domain.repository.ColoringDraftRepository
+import com.draw.onme.presentation.coloring.components.ColoringModeLabels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -397,5 +398,12 @@ class ColoringViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.hasArtwork)
+    }
+
+    @Test
+    fun testModeSwitcherLabels_giveWayOnNarrowScreensAndLargeText() {
+        assertEquals(ColoringModeLabels.ALL, ColoringModeLabels.fitting(screenWidthDp = 412, fontScale = 1f))
+        assertEquals(ColoringModeLabels.SELECTED, ColoringModeLabels.fitting(screenWidthDp = 360, fontScale = 1f))
+        assertEquals(ColoringModeLabels.NONE, ColoringModeLabels.fitting(screenWidthDp = 360, fontScale = 1.6f))
     }
 }

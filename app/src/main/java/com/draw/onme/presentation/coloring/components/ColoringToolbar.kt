@@ -1,10 +1,14 @@
 package com.draw.onme.presentation.coloring.components
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,29 +31,34 @@ import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.draw.onme.domain.model.ColoringMode
 import com.draw.onme.domain.model.ColoringTool
+import com.draw.onme.domain.model.StrokeColor
 import com.draw.onme.presentation.coloring.ColoringAction
 import com.draw.onme.presentation.coloring.ColoringUiState
 import com.draw.onme.presentation.components.colorpicker.ColorPickerButton
@@ -55,21 +66,31 @@ import com.draw.onme.presentation.components.colorpicker.UniversalColorPickerDia
 import kotlin.math.abs
 
 /**
- * Bottom floating toolbar for Coloring Book Studio:
- * - Switchover button between 🪣 Bucket (Tap-to-Fill) and 🖍️ Magic Crayon (Stay-in-the-Lines).
- * - Compact stroke width selector dots (active in Crayon mode).
- * - Quick color swatches + Universal Color Picker.
- * - Undo, Redo, and Delete icon button (no text labels).
+ * Bottom floating toolbar for Coloring Book Studio.
+ *
+ * Portrait stacks up to three rows, anchored at the bottom so the mode switcher and the swatches
+ * never move when the mode changes: crayon tools (Free Mode only), then mode switcher and
+ * undo/redo/clear, then color swatches. Landscape puts everything on one row to leave the canvas
+ * as tall as possible.
+ *
+ * @param modeSwitcherModifier Applied to the mode switcher, so callers can track where it is.
  */
 @Composable
 fun ColoringToolbar(
     uiState: ColoringUiState,
     onAction: (ColoringAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    modeSwitcherModifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
+
+    // Template pages choose between Bucket and Crayon in Free Mode. Number Mode is Bucket-only and
+    // blank canvases are Crayon-only, so neither has a tool to pick.
+    val showToolSwitcher = uiState.supportsBucketFill && !uiState.isPaintByNumber
+    val showStrokeWidths = !uiState.isPaintByNumber &&
+        (uiState.selectedTool == ColoringTool.MAGIC_CRAYON || !uiState.supportsBucketFill)
 
     Surface(
         modifier = modifier
@@ -78,212 +99,98 @@ fun ColoringToolbar(
                 horizontal = if (isLandscape) 16.dp else 12.dp,
                 vertical = if (isLandscape) 4.dp else 8.dp
             ),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 6.dp,
         shadowElevation = 8.dp
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Top row: Tool Switchover Button, Stroke Widths, and Action buttons
+        if (isLandscape) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Number/Free Mode switcher + Tool Switchover for templates, or dedicated Crayon badge for user creations
                 if (uiState.supportsBucketFill) {
+                    ColoringModeSwitcher(
+                        mode = uiState.coloringMode,
+                        onSelectMode = { onAction(ColoringAction.SelectColoringMode(it)) },
+                        modifier = modeSwitcherModifier
+                    )
+                }
+                if (showToolSwitcher) {
+                    ColoringToolSwitcher(
+                        selectedTool = uiState.selectedTool,
+                        onSelectTool = { onAction(ColoringAction.SelectTool(it)) }
+                    )
+                }
+                if (showStrokeWidths) {
+                    StrokeWidthSelector(uiState = uiState, onAction = onAction)
+                }
+                ColorSwatches(
+                    uiState = uiState,
+                    onAction = onAction,
+                    onOpenColorPicker = { showColorPicker = true },
+                    modifier = Modifier.weight(1f)
+                )
+                ToolbarActions(uiState = uiState, onAction = onAction)
+            }
+        } else {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                AnimatedVisibility(
+                    visible = showToolSwitcher,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        ColoringModeSwitcher(
-                            mode = uiState.coloringMode,
-                            onSelectMode = { mode -> onAction(ColoringAction.SelectColoringMode(mode)) }
-                        )
                         ColoringToolSwitcher(
                             selectedTool = uiState.selectedTool,
-                            onSelectTool = { tool -> onAction(ColoringAction.SelectTool(tool)) },
-                            showCrayon = !uiState.isPaintByNumber
+                            onSelectTool = { onAction(ColoringAction.SelectTool(it)) }
                         )
-                    }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.height(36.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp)
+                        AnimatedVisibility(
+                            visible = showStrokeWidths,
+                            enter = fadeIn(),
+                            exit = fadeOut()
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Draw,
-                                contentDescription = "Crayon Tool",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            StrokeWidthSelector(uiState = uiState, onAction = onAction)
                         }
                     }
                 }
 
-                // If in Crayon mode or on user creation: stroke width dots
-                if (uiState.selectedTool == ColoringTool.MAGIC_CRAYON || !uiState.supportsBucketFill) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        for (width in uiState.availableStrokeWidths) {
-                            val isSelected = abs(uiState.strokeWidth - width) < 1f
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onAction(ColoringAction.SetStrokeWidth(width)) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size((width.coerceIn(6f, 16f)).dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Action buttons: Undo, Redo, Delete Icon (no text)
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(
-                        onClick = { onAction(ColoringAction.Undo) },
-                        enabled = uiState.canUndo,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Undo,
-                            contentDescription = "Undo",
-                            tint = if (uiState.canUndo) MaterialTheme.colorScheme.onSurface
-                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(18.dp)
+                    if (uiState.supportsBucketFill) {
+                        ColoringModeSwitcher(
+                            mode = uiState.coloringMode,
+                            onSelectMode = { onAction(ColoringAction.SelectColoringMode(it)) },
+                            labels = ColoringModeLabels.fitting(
+                                screenWidthDp = configuration.screenWidthDp,
+                                fontScale = LocalDensity.current.fontScale
+                            ),
+                            modifier = modeSwitcherModifier
                         )
+                    } else {
+                        StrokeWidthSelector(uiState = uiState, onAction = onAction)
                     }
-
-                    IconButton(
-                        onClick = { onAction(ColoringAction.Redo) },
-                        enabled = uiState.canRedo,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Redo,
-                            contentDescription = "Redo",
-                            tint = if (uiState.canRedo) MaterialTheme.colorScheme.onSurface
-                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    VerticalDivider(
-                        modifier = Modifier
-                            .height(20.dp)
-                            .padding(horizontal = 2.dp)
-                    )
-
-                    val hasModifications = uiState.fills.isNotEmpty() || uiState.customFills.isNotEmpty() || uiState.strokes.isNotEmpty()
-                    IconButton(
-                        onClick = { onAction(ColoringAction.RequestClear) },
-                        enabled = hasModifications,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (hasModifications) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
-                                else Color.Transparent
-                            )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Clear Canvas",
-                            tint = if (hasModifications) MaterialTheme.colorScheme.error
-                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            // Bottom row: Lightweight Quick Color Swatches + Universal Color Picker
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                for (color in uiState.availableColors) {
-                    val isSelected = color.argb == uiState.selectedColor.argb
-                    val composeColor = Color(color.argb)
-                    val number = if (uiState.isPaintByNumber) uiState.numberByColorArgb[color.argb] else null
-
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(composeColor)
-                            .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                shape = CircleShape
-                            )
-                            .clickable {
-                                onAction(ColoringAction.SelectColor(color))
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val lum = 0.299f * composeColor.red + 0.587f * composeColor.green + 0.114f * composeColor.blue
-                        val contrastColor = if (lum > 0.65f) Color(0xFF212121) else Color.White
-                        if (number != null) {
-                            Text(
-                                text = number.toString(),
-                                color = contrastColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        } else if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(contrastColor)
-                            )
-                        }
-                    }
+                    ToolbarActions(uiState = uiState, onAction = onAction)
                 }
 
-                // Dedicated Color Picker button - hidden for Paint by Number so free color
-                // choice can't bypass the numbered matching.
-                if (!uiState.isPaintByNumber) {
-                    ColorPickerButton(
-                        onClick = { showColorPicker = true },
-                        size = 30.dp,
-                        iconSize = 16.dp
-                    )
-                }
+                ColorSwatches(
+                    uiState = uiState,
+                    onAction = onAction,
+                    onOpenColorPicker = { showColorPicker = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                )
             }
         }
     }
@@ -299,109 +206,39 @@ fun ColoringToolbar(
     }
 }
 
-/**
- * Switchover button toggling between Number Mode (numbered swatches, strict matching) and
- * Free Mode (any color, crayon allowed). Opens in Number Mode by default on every template page.
- */
 @Composable
-private fun ColoringModeSwitcher(
-    mode: ColoringMode,
-    onSelectMode: (ColoringMode) -> Unit,
+private fun ColorSwatches(
+    uiState: ColoringUiState,
+    onAction: (ColoringAction) -> Unit,
+    onOpenColorPicker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 2.dp
-    ) {
+    // Switching modes swaps the whole palette and selects its first color, so start over at the left.
+    key(uiState.coloringMode) {
         Row(
-            modifier = Modifier.padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = modifier
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ColoringModeTextButton(
-                selected = mode == ColoringMode.NUMBER,
-                label = "🔢",
-                contentDescription = "Paint by Number Mode",
-                onClick = { onSelectMode(ColoringMode.NUMBER) }
-            )
-            ColoringModeTextButton(
-                selected = mode == ColoringMode.FREE,
-                label = "🎨",
-                contentDescription = "Free Color Mode",
-                onClick = { onSelectMode(ColoringMode.FREE) }
-            )
-        }
-    }
-}
+            val numberByColorArgb = if (uiState.isPaintByNumber) uiState.numberByColorArgb else emptyMap()
+            uiState.availableColors.forEachIndexed { index, color ->
+                ColorSwatch(
+                    color = color,
+                    number = numberByColorArgb[color.argb],
+                    position = index + 1,
+                    selected = color.argb == uiState.selectedColor.argb,
+                    onClick = { onAction(ColoringAction.SelectColor(color)) }
+                )
+            }
 
-@Composable
-private fun ColoringModeTextButton(
-    selected: Boolean,
-    label: String,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val backgroundColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        label = "ModeBackground"
-    )
-
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = backgroundColor,
-        modifier = modifier
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clickable(onClick = onClick, role = Role.Button)
-                .semantics { this.contentDescription = contentDescription },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = label, fontSize = 16.sp)
-        }
-    }
-}
-
-/**
- * Switchover button allowing immediate toggling between Bucket (Fill) and Crayon (Drawing).
- * Clean, icon-only design language without cluttered text.
- */
-@Composable
-private fun ColoringToolSwitcher(
-    selectedTool: ColoringTool,
-    onSelectTool: (ColoringTool) -> Unit,
-    showCrayon: Boolean = true,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ColoringToolIconButton(
-                selected = selectedTool == ColoringTool.BUCKET,
-                icon = Icons.Default.FormatColorFill,
-                contentDescription = "Bucket Fill Mode",
-                onClick = { onSelectTool(ColoringTool.BUCKET) }
-            )
-            if (showCrayon) {
-                ColoringToolIconButton(
-                    selected = selectedTool == ColoringTool.MAGIC_CRAYON,
-                    icon = Icons.Default.Draw,
-                    contentDescription = "Magic Crayon Mode",
-                    onClick = { onSelectTool(ColoringTool.MAGIC_CRAYON) }
+            // Hidden for Paint by Number so free color choice can't bypass the numbered matching.
+            if (!uiState.isPaintByNumber) {
+                ColorPickerButton(
+                    onClick = onOpenColorPicker,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    size = 36.dp,
+                    iconSize = 18.dp
                 )
             }
         }
@@ -409,44 +246,223 @@ private fun ColoringToolSwitcher(
 }
 
 @Composable
-private fun ColoringToolIconButton(
+private fun ColorSwatch(
+    color: StrokeColor,
+    number: Int?,
+    position: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val composeColor = Color(color.argb)
+    val contrastColor = contrastingInk(composeColor)
+    val ringColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "swatch_ring"
+    )
+
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = "Color ${number ?: position}" }
+            .padding(1.dp)
+            .border(3.dp, ringColor, CircleShape)
+            .padding(5.dp)
+            .clip(CircleShape)
+            .background(composeColor)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (number != null) {
+            Text(
+                text = number.toString(),
+                color = contrastColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        } else if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(contrastColor)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StrokeWidthSelector(
+    uiState: ColoringUiState,
+    onAction: (ColoringAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        uiState.availableStrokeWidths.forEachIndexed { index, width ->
+            val selected = abs(uiState.strokeWidth - width) < 1f
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onAction(ColoringAction.SetStrokeWidth(width)) }
+                    )
+                    .semantics {
+                        contentDescription = "Crayon size ${index + 1} of ${uiState.availableStrokeWidths.size}"
+                    }
+                    .padding(3.dp)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        // One step per size: scaling the real widths makes the two largest identical.
+                        .size((6 + index * 5).dp)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            CircleShape
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarActions(
+    uiState: ColoringUiState,
+    onAction: (ColoringAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = { onAction(ColoringAction.Undo) },
+            enabled = uiState.canUndo,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Undo,
+                contentDescription = "Undo",
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        IconButton(
+            onClick = { onAction(ColoringAction.Redo) },
+            enabled = uiState.canRedo,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Redo,
+                contentDescription = "Redo",
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        VerticalDivider(
+            modifier = Modifier
+                .height(22.dp)
+                .padding(horizontal = 4.dp)
+        )
+
+        IconButton(
+            onClick = { onAction(ColoringAction.RequestClear) },
+            enabled = uiState.hasArtwork,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            ),
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.DeleteOutline,
+                contentDescription = "Clear Canvas",
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Toggles between Bucket (Fill) and Crayon (Drawing) in Free Mode.
+ */
+@Composable
+private fun ColoringToolSwitcher(
+    selectedTool: ColoringTool,
+    onSelectTool: (ColoringTool) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(ToolbarGroupShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ColoringToolSegment(
+            selected = selectedTool == ColoringTool.BUCKET,
+            icon = Icons.Default.FormatColorFill,
+            contentDescription = "Bucket Fill",
+            onClick = { onSelectTool(ColoringTool.BUCKET) }
+        )
+        ColoringToolSegment(
+            selected = selectedTool == ColoringTool.MAGIC_CRAYON,
+            icon = Icons.Default.Draw,
+            contentDescription = "Magic Crayon",
+            onClick = { onSelectTool(ColoringTool.MAGIC_CRAYON) }
+        )
+    }
+}
+
+@Composable
+private fun ColoringToolSegment(
     selected: Boolean,
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backgroundColor by animateColorAsState(
+    val containerColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        label = "ToolBackground"
+        label = "tool_segment_container"
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        label = "ToolContentColor"
+        label = "tool_segment_content"
     )
 
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = backgroundColor,
-        contentColor = contentColor,
+    Box(
         modifier = modifier
+            .size(ToolbarGroupHeight)
+            .clip(ToolbarGroupShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(4.dp)
+            .background(containerColor, ToolbarItemShape),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clickable(
-                    onClick = onClick,
-                    role = Role.Button
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = contentColor,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
+
+/** Near-black or white, whichever reads better on top of [background]. */
+internal fun contrastingInk(background: Color): Color =
+    if (background.luminance() > 0.4f) Color(0xFF212121) else Color.White

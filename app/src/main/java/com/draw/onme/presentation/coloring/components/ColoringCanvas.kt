@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,6 +59,8 @@ fun ColoringCanvas(
     transformState: CanvasTransformState = rememberCanvasTransformState()
 ) {
     val page = uiState.page
+    // The gesture handler below outlives recompositions, so it must not hold on to a stale callback.
+    val currentOnAction by rememberUpdatedState(onAction)
     val isDark = isSystemInDarkTheme()
 
     val canvasBackgroundColor = MaterialTheme.colorScheme.surface
@@ -112,6 +116,30 @@ fun ColoringCanvas(
         }
     }
 
+    // Regions each number is printed on top of, smallest first: a number inside an already filled
+    // parent (an eye inside a face) has to contrast with that fill, not with the bare canvas.
+    val regionsUnderLabel = remember(sortedRegions, labelPoints) {
+        val smallestFirst = sortedRegions.asReversed()
+        sortedRegions.associate { region ->
+            val point = labelPoints[region.id]
+            region.id to if (point == null) {
+                emptyList()
+            } else {
+                smallestFirst
+                    .filter { it.id != region.id && PointInPolygon.contains(point, it.boundaryPoints) }
+                    .map { it.id }
+            }
+        }
+    }
+
+    val labelPaint = remember {
+        android.graphics.Paint().apply {
+            textAlign = android.graphics.Paint.Align.CENTER
+            isAntiAlias = true
+            isFakeBoldText = true
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -155,7 +183,7 @@ fun ColoringCanvas(
                                 if (pressedPointers.isEmpty()) {
                                     if (!isTwoFingerMode && maxDistFromStart <= 36f) {
                                         val worldPoint = transformState.screenToWorld(startPos)
-                                        onAction(ColoringAction.TapCanvas(worldPoint))
+                                        currentOnAction(ColoringAction.TapCanvas(worldPoint))
                                     }
                                     break
                                 }
@@ -200,7 +228,7 @@ fun ColoringCanvas(
                                     if (change == null || !change.pressed) {
                                         if (!isTwoFingerMode && maxDistFromStart <= 36f) {
                                             val worldPoint = transformState.screenToWorld(startPos)
-                                            onAction(ColoringAction.TapCanvas(worldPoint))
+                                            currentOnAction(ColoringAction.TapCanvas(worldPoint))
                                         }
                                         break
                                     }
@@ -233,7 +261,7 @@ fun ColoringCanvas(
                             if (!isTwoFingerMode) {
                                 down.consume()
                                 val worldPoint = transformState.screenToWorld(down.position)
-                                onAction(ColoringAction.StartStroke(worldPoint))
+                                currentOnAction(ColoringAction.StartStroke(worldPoint))
                                 isStrokeActive = true
                             }
 
@@ -254,7 +282,7 @@ fun ColoringCanvas(
                                 val pressedPointers = event.changes.filter { it.pressed }
                                 if (pressedPointers.isEmpty()) {
                                     if (isStrokeActive) {
-                                        onAction(ColoringAction.EndStroke)
+                                        currentOnAction(ColoringAction.EndStroke)
                                     }
                                     break
                                 }
@@ -262,7 +290,7 @@ fun ColoringCanvas(
                                 if (!isTwoFingerMode && pressedPointers.size >= 2) {
                                     // Second finger touch: cancel stroke and enter 2-finger pan/zoom
                                     if (isStrokeActive) {
-                                        onAction(ColoringAction.CancelStroke)
+                                        currentOnAction(ColoringAction.CancelStroke)
                                         isStrokeActive = false
                                     }
                                     isTwoFingerMode = true
@@ -301,14 +329,14 @@ fun ColoringCanvas(
                                     val change = pressedPointers.firstOrNull { it.id == strokePointerId }
                                     if (change == null || !change.pressed) {
                                         if (isStrokeActive) {
-                                            onAction(ColoringAction.EndStroke)
+                                            currentOnAction(ColoringAction.EndStroke)
                                             isStrokeActive = false
                                         }
                                         break
                                     }
                                     change.consume()
                                     val worldPoint = transformState.screenToWorld(change.position)
-                                    onAction(ColoringAction.AddPoint(worldPoint))
+                                    currentOnAction(ColoringAction.AddPoint(worldPoint))
                                 }
                             }
                         }
@@ -343,16 +371,14 @@ fun ColoringCanvas(
 
                     val numberByColorArgb = uiState.numberByColorArgb
                     drawIntoCanvas { canvas ->
-                        val paint = android.graphics.Paint().apply {
-                            color = outlineColor.toArgb()
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            isAntiAlias = true
-                            isFakeBoldText = true
-                        }
+                        val paint = labelPaint
                         for (region in page.regions) {
                             if (uiState.fills.containsKey(region.id)) continue
                             val number = numberByColorArgb[page.effectiveTargetColor(region).argb] ?: continue
                             val point = labelPoints[region.id] ?: continue
+                            val fillUnder = regionsUnderLabel[region.id]?.firstNotNullOfOrNull { uiState.fills[it] }
+                            val inkColor = fillUnder?.let { contrastingInk(Color(it.argb)) } ?: outlineColor
+                            paint.color = inkColor.toArgb()
                             paint.textSize = labelFontSizes[region.id] ?: 24f
                             val cx = point.x * CANONICAL_SIZE
                             val cy = point.y * CANONICAL_SIZE
