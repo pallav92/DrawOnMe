@@ -343,4 +343,59 @@ class ColoringViewModelTest {
         viewModel.onAction(ColoringAction.TapCanvas(Point(300f, 300f)))
         assertTrue(viewModel.uiState.value.fills.isEmpty())
     }
+
+    @Test
+    fun testBlankCanvas_isNeverAllRegionsFilled() = runTest {
+        val viewModel = ColoringViewModel("user_custom_blank", bookRepo)
+
+        assertFalse(viewModel.uiState.value.isAllRegionsFilled)
+    }
+
+    @Test
+    fun testTapCanvas_sameColorAgainDoesNotCostAnUndoStep() = runTest {
+        val viewModel = ColoringViewModel("happy_puppy", bookRepo)
+        viewModel.onAction(ColoringAction.SelectColoringMode(ColoringMode.FREE))
+        viewModel.onAction(ColoringAction.SelectColor(StrokeColor.Yellow))
+        viewModel.onAction(ColoringAction.TapCanvas(Point(500f, 280f)))
+        viewModel.onAction(ColoringAction.TapCanvas(Point(500f, 280f)))
+
+        viewModel.onAction(ColoringAction.Undo)
+
+        assertTrue(viewModel.uiState.value.fills.isEmpty())
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun testStudioOpened_dropsArtworkWhoseDraftWasDeletedInGallery() = runTest {
+        val draftRepo = FakeColoringDraftRepository()
+        val viewModel = ColoringViewModel("happy_puppy", bookRepo, draftRepo)
+        advanceUntilIdle()
+        viewModel.onAction(ColoringAction.SelectColoringMode(ColoringMode.FREE))
+        viewModel.onAction(ColoringAction.TapCanvas(Point(500f, 280f)))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hasArtwork)
+
+        // "Color Again" in the gallery, then back into the page with the same retained ViewModel
+        draftRepo.clearDraft("happy_puppy")
+        viewModel.onAction(ColoringAction.StudioOpened)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.hasArtwork)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun testStudioOpened_keepsArtworkThatIsStillBeingSaved() = runTest {
+        val draftRepo = FakeColoringDraftRepository()
+        val viewModel = ColoringViewModel("happy_puppy", bookRepo, draftRepo)
+        advanceUntilIdle()
+        viewModel.onAction(ColoringAction.SelectColoringMode(ColoringMode.FREE))
+        viewModel.onAction(ColoringAction.TapCanvas(Point(500f, 280f)))
+
+        // Reopened before the save above has run: the missing draft is not a deleted one
+        viewModel.onAction(ColoringAction.StudioOpened)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hasArtwork)
+    }
 }

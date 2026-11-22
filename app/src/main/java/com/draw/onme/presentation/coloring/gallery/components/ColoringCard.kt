@@ -39,12 +39,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.draw.onme.domain.model.ColoringDraft
 import com.draw.onme.domain.model.ColoringPage
 import com.draw.onme.domain.model.PointInPolygon
+import com.draw.onme.presentation.coloring.ColoringViewModel.Companion.CANONICAL_SIZE
 
 /**
  * Thread-safe LRU cache storing scaled Compose [Path] instances for coloring page thumbnails.
@@ -121,7 +124,8 @@ fun ColoringCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (page.outlines.isEmpty()) {
+                val strokes = draft?.strokes.orEmpty()
+                if (page.outlines.isEmpty() && strokes.isEmpty()) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -141,8 +145,11 @@ fun ColoringCard(
                             .fillMaxSize()
                             .padding(8.dp)
                             .drawWithCache {
-                                val w = size.width
-                                val h = size.height
+                                // Pages are square: fit one square into the wider card instead
+                                // of stretching the art across it.
+                                val side = size.minDimension
+                                val left = (size.width - side) / 2f
+                                val top = (size.height - side) / 2f
                                 val strokeStyle = Stroke(
                                     width = 2.5.dp.toPx(),
                                     cap = StrokeCap.Round,
@@ -154,10 +161,10 @@ fun ColoringCard(
                                     page.regions.associate { region ->
                                         val path = Path()
                                         if (region.boundaryPoints.isNotEmpty()) {
-                                            path.moveTo(region.boundaryPoints[0].x * w, region.boundaryPoints[0].y * h)
+                                            path.moveTo(region.boundaryPoints[0].x * side, region.boundaryPoints[0].y * side)
                                             for (i in 1 until region.boundaryPoints.size) {
                                                 val pt = region.boundaryPoints[i]
-                                                path.lineTo(pt.x * w, pt.y * h)
+                                                path.lineTo(pt.x * side, pt.y * side)
                                             }
                                             path.close()
                                         }
@@ -165,17 +172,17 @@ fun ColoringCard(
                                     }
                                 } else emptyMap()
 
-                                val cacheKey = "${page.id}_${w.toInt()}_${h.toInt()}"
+                                val cacheKey = "${page.id}_${side.toInt()}"
                                 val outlinePaths = OutlinePathCache.getOrPut(cacheKey) {
                                     page.outlines.mapNotNull { outline ->
                                         if (outline.points.isEmpty()) return@mapNotNull null
                                         val path = Path()
                                         val first = outline.points[0]
-                                        path.moveTo(first.x * w, first.y * h)
+                                        path.moveTo(first.x * side, first.y * side)
 
                                         for (i in 1 until outline.points.size) {
                                             val pt = outline.points[i]
-                                            path.lineTo(pt.x * w, pt.y * h)
+                                            path.lineTo(pt.x * side, pt.y * side)
                                         }
 
                                         if (outline.isClosed) {
@@ -185,27 +192,56 @@ fun ColoringCard(
                                     }
                                 }
 
+                                // Crayon strokes are stored in canonical canvas units
+                                val strokeScale = side / CANONICAL_SIZE
+                                val crayonPaths = strokes.mapNotNull { stroke ->
+                                    val first = stroke.points.firstOrNull() ?: return@mapNotNull null
+                                    val path = Path()
+                                    path.moveTo(first.x * strokeScale, first.y * strokeScale)
+                                    // A dot is a zero-length line, which the round cap renders
+                                    val rest = if (stroke.points.size == 1) stroke.points else stroke.points.drop(1)
+                                    for (pt in rest) {
+                                        path.lineTo(pt.x * strokeScale, pt.y * strokeScale)
+                                    }
+                                    Triple(
+                                        path,
+                                        Color(stroke.color.argb),
+                                        Stroke(
+                                            width = stroke.strokeWidth * strokeScale,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round
+                                        )
+                                    )
+                                }
+
                                 onDrawBehind {
-                                    // Layer 1: Filled regions from user's draft (drawn largest to smallest)
-                                    if (draft != null && draft.fills.isNotEmpty()) {
-                                        for (region in sortedRegions) {
-                                            val fillColor = draft.fills[region.id] ?: continue
-                                            val path = regionPaths[region.id] ?: continue
+                                    translate(left, top) {
+                                        // Layer 1: Filled regions from user's draft (drawn largest to smallest)
+                                        if (draft != null && draft.fills.isNotEmpty()) {
+                                            for (region in sortedRegions) {
+                                                val fillColor = draft.fills[region.id] ?: continue
+                                                val path = regionPaths[region.id] ?: continue
+                                                drawPath(
+                                                    path = path,
+                                                    color = Color(fillColor.argb),
+                                                    style = Fill
+                                                )
+                                            }
+                                        }
+
+                                        // Layer 2: The child's crayon strokes
+                                        for ((path, color, style) in crayonPaths) {
+                                            drawPath(path = path, color = color, style = style)
+                                        }
+
+                                        // Layer 3: Line-art outlines on top
+                                        for (path in outlinePaths) {
                                             drawPath(
                                                 path = path,
-                                                color = Color(fillColor.argb),
-                                                style = Fill
+                                                color = outlineColor,
+                                                style = strokeStyle
                                             )
                                         }
-                                    }
-
-                                    // Layer 2: Line-art outlines on top
-                                    for (path in outlinePaths) {
-                                        drawPath(
-                                            path = path,
-                                            color = outlineColor,
-                                            style = strokeStyle
-                                        )
                                     }
                                 }
                             }
@@ -286,27 +322,30 @@ fun ColoringCard(
                         fontSize = 15.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isCompleted) Color(0xFF2E7D32).copy(alpha = 0.15f)
-                    else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(start = 6.dp)
-                ) {
-                    Text(
-                        text = when {
-                            page.regions.isEmpty() -> "Free Draw"
-                            isCompleted -> "Completed"
-                            else -> "${page.regions.size} parts"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (isCompleted) Color(0xFF2E7D32)
-                        else MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                // Blank canvases have no parts, and their thumbnail already says "Free Draw"
+                if (page.regions.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isCompleted) Color(0xFF2E7D32).copy(alpha = 0.15f)
+                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(start = 6.dp)
+                    ) {
+                        Text(
+                            text = if (isCompleted) "Completed" else "${page.regions.size} parts",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = when {
+                                !isCompleted -> MaterialTheme.colorScheme.onPrimaryContainer
+                                isDark -> Color(0xFF81C784)
+                                else -> Color(0xFF2E7D32)
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
 

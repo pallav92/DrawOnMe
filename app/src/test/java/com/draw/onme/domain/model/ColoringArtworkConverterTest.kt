@@ -58,4 +58,29 @@ class ColoringArtworkConverterTest {
         assertEquals(2, artworkWithCustom.vectorFills.size)
         assertTrue(artworkWithCustom.vectorOutlines.isNotEmpty())
     }
+
+    @Test
+    fun testToSavedArtwork_paintsDetailsAboveTheRegionsContainingThem() {
+        fun square(id: String, from: Float, to: Float) = ColoringRegion(
+            id = id,
+            label = id,
+            boundaryPoints = listOf(Point(from, from), Point(to, from), Point(to, to), Point(from, to))
+        )
+        val page = ColoringPage(
+            id = "nested",
+            title = "Nested",
+            category = "Test",
+            iconEmoji = "",
+            difficulty = "Easy",
+            regions = listOf(square("detail", 0.4f, 0.6f), square("container", 0.1f, 0.9f)),
+            outlines = emptyList()
+        )
+
+        val artwork = ColoringArtworkConverter.toSavedArtwork(
+            page = page,
+            fills = mapOf("detail" to StrokeColor.Red, "container" to StrokeColor.Blue)
+        )
+
+        assertEquals(listOf(StrokeColor.Blue, StrokeColor.Red), artwork.vectorFills.map { it.color })
+    }
 }

@@ -19,13 +19,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -33,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.draw.onme.data.repository.InMemoryColoringBookRepository
 import com.draw.onme.domain.model.ColoringDraft
+import com.draw.onme.domain.model.ColoringPage
 import com.draw.onme.domain.repository.ColoringBookRepository
 import com.draw.onme.domain.repository.ColoringDraftRepository
 import com.draw.onme.presentation.coloring.gallery.components.ColoringCard
@@ -64,7 +69,10 @@ fun ColoringGalleryScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     repository: ColoringBookRepository = remember { InMemoryColoringBookRepository() },
-    draftRepository: ColoringDraftRepository? = null
+    draftRepository: ColoringDraftRepository? = null,
+    gridState: LazyGridState = rememberLazyGridState(),
+    selectedCategory: String = ALL_CATEGORIES,
+    onSelectCategory: (String) -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     var drafts by remember { mutableStateOf<Map<String, ColoringDraft>>(emptyMap()) }
@@ -73,11 +81,11 @@ fun ColoringGalleryScreen(
         drafts = draftRepository?.getAllDrafts() ?: emptyMap()
     }
 
-    val categories = remember { listOf("All") + repository.getCategories() }
-    var selectedCategory by remember { mutableStateOf("All") }
+    val categories = remember { listOf(ALL_CATEGORIES) + repository.getCategories() }
+    var pageToRestart by remember { mutableStateOf<ColoringPage?>(null) }
 
     val displayedPages = remember(selectedCategory) {
-        if (selectedCategory == "All") {
+        if (selectedCategory == ALL_CATEGORIES) {
             repository.getColoringPages()
         } else {
             repository.getPagesByCategory(selectedCategory)
@@ -144,14 +152,15 @@ fun ColoringGalleryScreen(
                     CategoryFilterChip(
                         category = cat,
                         isSelected = cat == selectedCategory,
-                        onSelect = { selectedCategory = it }
+                        onSelect = onSelectCategory
                     )
                 }
             }
 
             // Grid of Coloring Pages
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 160.dp),
+                state = gridState,
+                columns = GridCells.Adaptive(minSize = 150.dp),
                 contentPadding = PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -168,12 +177,7 @@ fun ColoringGalleryScreen(
                     }
                     val onRetry: (() -> Unit)? = remember(page.id, draftRepository) {
                         if (draftRepository != null) {
-                            {
-                                coroutineScope.launch {
-                                    draftRepository.clearDraft(page.id)
-                                    drafts = drafts - page.id
-                                }
-                            }
+                            { pageToRestart = page }
                         } else null
                     }
                     ColoringCard(
@@ -185,8 +189,38 @@ fun ColoringGalleryScreen(
                 }
             }
         }
+
+        // Starting over throws the artwork away for good, so ask first - same as Clear in the studio
+        pageToRestart?.let { page ->
+            AlertDialog(
+                onDismissRequest = { pageToRestart = null },
+                title = { Text("Color Again?") },
+                text = { Text("This will erase all your colors and crayon drawings on ${page.title}.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pageToRestart = null
+                            coroutineScope.launch {
+                                draftRepository?.clearDraft(page.id)
+                                drafts = drafts - page.id
+                            }
+                        }
+                    ) {
+                        Text("Start Over", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pageToRestart = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
     }
 }
+
+/** Category filter showing every page. */
+const val ALL_CATEGORIES: String = "All"
 
 @Composable
 private fun CategoryFilterChip(

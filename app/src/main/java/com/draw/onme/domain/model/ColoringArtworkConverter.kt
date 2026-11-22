@@ -28,8 +28,10 @@ object ColoringArtworkConverter {
     ): SavedArtwork {
         val vectorFills = mutableListOf<VectorFill>()
 
-        // 1. Vector Fills: closed polygon regions from the coloring page template
-        for (region in page.regions) {
+        // 1. Vector Fills: closed polygon regions from the coloring page template, largest first like
+        // the studio canvas, so a detail listed before its container isn't painted over
+        val largestFirst = page.regions.sortedByDescending { PointInPolygon.calculateArea(it.boundaryPoints) }
+        for (region in largestFirst) {
             val color = fills[region.id] ?: continue
             val poly = region.boundaryPoints
             if (poly.size < 3) continue

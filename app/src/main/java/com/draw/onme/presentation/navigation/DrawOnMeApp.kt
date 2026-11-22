@@ -2,6 +2,7 @@ package com.draw.onme.presentation.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import com.draw.onme.domain.repository.ArtworkRepository
 import com.draw.onme.domain.repository.BoardDraftRepository
 import com.draw.onme.domain.repository.ColoringBookRepository
 import com.draw.onme.domain.repository.ColoringDraftRepository
+import com.draw.onme.presentation.coloring.gallery.ALL_CATEGORIES
 import com.draw.onme.presentation.coloring.gallery.ColoringGalleryScreen
 import com.draw.onme.presentation.coloring.studio.ColoringStudioScreen
 import com.draw.onme.presentation.fridge.FridgeGalleryScreen
@@ -79,6 +81,11 @@ fun DrawOnMeApp(
         mutableStateOf(listOf<AppScreen>(AppScreen.Splash))
     }
     val currentScreen = backStack.last()
+
+    // Held above the screens, which leave composition on navigation, so coming back from a page
+    // lands on the same spot of the coloring book.
+    val coloringGridState = rememberLazyGridState()
+    var coloringCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ALL_CATEGORIES) }
 
     val canGoBack = backStack.size > 1 && currentScreen !is AppScreen.Splash
     val popBack: () -> Unit = {
@@ -144,6 +151,9 @@ fun DrawOnMeApp(
                 ColoringGalleryScreen(
                     repository = coloringBookRepo,
                     draftRepository = coloringDraftRepo,
+                    gridState = coloringGridState,
+                    selectedCategory = coloringCategory,
+                    onSelectCategory = { coloringCategory = it },
                     onSelectPage = { pageId ->
                         tracker.trackEvent("coloring_page_selected", mapOf("page_id" to pageId))
                         backStack = backStack + AppScreen.ColoringStudio(pageId)

@@ -41,8 +41,18 @@ data class ColoringUiState(
             return colored.toFloat() / total
         }
 
+    /**
+     * True once every region of a template page is colored. Always false on blank canvases,
+     * which have no regions to complete.
+     */
     val isAllRegionsFilled: Boolean
-        get() = page != null && fills.size >= page.regions.size
+        get() = supportsBucketFill && fills.size >= page?.regions.orEmpty().size
+
+    /**
+     * Whether anything has been colored or drawn on this page.
+     */
+    val hasArtwork: Boolean
+        get() = fills.isNotEmpty() || customFills.isNotEmpty() || strokes.isNotEmpty()
 
     /**
      * Whether the current page has predefined vector regions supporting Paint Bucket fill.
@@ -103,6 +113,11 @@ data class ColoringUiState(
  * Discrete user intentions/events dispatched to [ColoringViewModel].
  */
 sealed interface ColoringAction {
+    /**
+     * The studio was opened. The ViewModel outlives the screen, so it may be holding artwork whose
+     * draft was since deleted from the gallery ("Color Again").
+     */
+    data object StudioOpened : ColoringAction
     data class TapCanvas(val point: Point) : ColoringAction
     data class StartStroke(val point: Point) : ColoringAction
     data class AddPoint(val point: Point) : ColoringAction

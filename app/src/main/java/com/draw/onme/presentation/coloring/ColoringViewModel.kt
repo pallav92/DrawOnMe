@@ -14,6 +14,7 @@ import com.draw.onme.domain.model.Stroke
 import com.draw.onme.domain.model.StrokeColor
 import com.draw.onme.domain.repository.ColoringBookRepository
 import com.draw.onme.domain.repository.ColoringDraftRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +50,9 @@ class ColoringViewModel(
 
     private val undoHistory: ArrayDeque<ColoringSnapshot> = ArrayDeque()
     private val redoHistory: ArrayDeque<ColoringSnapshot> = ArrayDeque()
+
+    /** Latest draft save; each save waits for the previous one so they reach disk in order. */
+    private var saveJob: Job? = null
 
     private val loadedPage = bookRepository.getPageById(pageId)
 
@@ -94,6 +98,7 @@ class ColoringViewModel(
 
     fun onAction(action: ColoringAction) {
         when (action) {
+            is ColoringAction.StudioOpened -> handleStudioOpened()
             is ColoringAction.TapCanvas -> handleTapCanvas(action.point)
             is ColoringAction.StartStroke -> handleStartStroke(action.point)
             is ColoringAction.AddPoint -> handleAddPoint(action.point)
@@ -108,6 +113,33 @@ class ColoringViewModel(
             is ColoringAction.RequestClear -> handleRequestClear()
             is ColoringAction.ConfirmClear -> handleConfirmClear()
             is ColoringAction.DismissClear -> handleDismissClear()
+        }
+    }
+
+    private fun handleStudioOpened() {
+        val repository = draftRepository ?: return
+        val opened = _uiState.value
+        if (!opened.hasArtwork) return
+
+        viewModelScope.launch {
+            saveJob?.join()
+            if (repository.getDraft(pageId) != null) return@launch
+
+            _uiState.update { current ->
+                val untouched = current.fills === opened.fills &&
+                    current.customFills === opened.customFills &&
+                    current.strokes === opened.strokes
+                if (!untouched) return@update current
+                undoHistory.clear()
+                redoHistory.clear()
+                current.copy(
+                    fills = emptyMap(),
+                    customFills = emptyList(),
+                    strokes = emptyList(),
+                    canUndo = false,
+                    canRedo = false
+                )
+            }
         }
     }
 
@@ -137,10 +169,13 @@ class ColoringViewModel(
             return
         }
 
+        val currentFills = _uiState.value.fills
+        // Re-tapping with the same color changes nothing, so it must not cost an undo step.
+        if (currentFills[hitRegion.id] == newColor) return
+
         pushToUndoHistory()
         redoHistory.clear()
 
-        val currentFills = _uiState.value.fills
         val updatedFills = currentFills + (hitRegion.id to newColor)
 
         _uiState.update {
@@ -320,15 +355,13 @@ class ColoringViewModel(
     }
 
     private fun handleRequestClear() {
-        val s = _uiState.value
-        if (s.fills.isNotEmpty() || s.customFills.isNotEmpty() || s.strokes.isNotEmpty()) {
+        if (_uiState.value.hasArtwork) {
             _uiState.update { it.copy(showClearDialog = true) }
         }
     }
 
     private fun handleConfirmClear() {
-        val s = _uiState.value
-        if (s.fills.isNotEmpty() || s.customFills.isNotEmpty() || s.strokes.isNotEmpty()) {
+        if (_uiState.value.hasArtwork) {
             pushToUndoHistory()
             redoHistory.clear()
         }
@@ -363,7 +396,9 @@ class ColoringViewModel(
     private fun persistDraft() {
         if (draftRepository != null) {
             val state = _uiState.value
-            viewModelScope.launch {
+            val previousSave = saveJob
+            saveJob = viewModelScope.launch {
+                previousSave?.join()
                 draftRepository.saveDraft(
                     ColoringDraft(
                         pageId = pageId,
