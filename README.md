@@ -28,8 +28,8 @@ A delightful, safe, and intuitive Android drawing and tracing app designed speci
   File-backed draft persistence (`FileBoardDraftRepository`) that safely auto-saves in-progress artwork per board (Free Doodle and individual Stencils), surviving app switches, rotation, and process death.
 - **🖼️ "My Fridge" Virtual Art Gallery with Smart Cropping**:
   A refrigerator door where saved drawings are displayed on pinned paper sheets held up by colorful fridge magnets (`⭐️`, `🍓`, `🚀`, `🍀`, `🧁`, `🦕`, `🧸`, `🎨`). Powered by `ArtworkCropper` to dynamically crop tight bounds and center masterpieces without empty canvas margins.
-- **🛡️ 100% Offline & Kid-Safe**:
-  Zero ads, zero third-party trackers, zero internet permissions requested, and zero data collection. All drawings and settings remain safely on the local device.
+- **🛡️ Kid-Safe & Local-First**:
+  Zero ads and no accounts. All drawings and settings stay on the device and are never uploaded. The only network use is anonymous, aggregate usage analytics (Firebase Analytics) with advertising-ID collection and ad personalization disabled.
 
 ---
 
@@ -126,6 +126,37 @@ DrawOnMe includes automated unit tests covering domain models, data persistence,
 Run all tests with:
 ```bash
 ./gradlew test
+```
+
+---
+
+## 📊 Analytics & User Journeys
+
+Every screen logs `screen_view` and `screen_engagement` (time on screen) centrally from `TrackScreenEngagement`. Funnel events shared across screens are defined once in `domain/analytics/AnalyticsEvents.kt`:
+
+| Event | Key params |
+| :--- | :--- |
+| `mode_selected` | `mode` |
+| `stencil_selected` / `coloring_page_selected` | `stencil_id` / `page_id` |
+| `drawing_started` (first stroke or fill per visit) | `source`, `resumed_draft`, `stencil_id` / `page_id`, `coloring_mode` |
+| `coloring_mode_changed` | `page_id`, `from_mode`, `to_mode` |
+| `magic_wand_celebration` | `stencil_id`, `stroke_count` |
+| `coloring_completed` | `page_id`, `coloring_mode` |
+| `pin_to_fridge` | `source` (`free_scribble`, `stencil_drawing`, `coloring_studio`), `stroke_count`, `coloring_mode` |
+| `share`, `save_artwork_to_gallery`, `print_artwork` | `item_id`, `has_stencil`, `stroke_count` |
+| `blank_press` (dead taps) | `target`, `screen_name` |
+
+User property: `artwork_count` (bucketed: `0`, `1-4`, `5-19`, `20+`).
+
+To use the params and user property in GA4 reports and explorations, register them under **Admin → Custom definitions** (event-scoped for params, user-scoped for `artwork_count`).
+
+To watch events live in **DebugView** from a physical test device:
+```bash
+adb shell setprop debug.firebase.analytics.app com.draw.onme
+```
+Disable it again with:
+```bash
+adb shell setprop debug.firebase.analytics.app .none.
 ```
 
 ---
