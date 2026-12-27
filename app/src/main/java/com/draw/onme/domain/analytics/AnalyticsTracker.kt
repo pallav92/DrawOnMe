@@ -19,7 +19,7 @@ interface AnalyticsTracker {
      *
      * @param screenName Canonical name of the screen.
      * @param durationSeconds Active time spent in seconds.
-     * @param params Optional additional context (e.g. stencilId).
+     * @param params Optional additional context.
      */
     fun trackScreenEngagement(
         screenName: String,
@@ -30,29 +30,23 @@ interface AnalyticsTracker {
     /**
      * Logs an artwork share action via Android system share sheet.
      *
-     * @param artworkId Identifier of the shared artwork.
      * @param hasStencil True if the artwork was created using a stencil template.
-     * @param strokeCount Total number of drawing strokes in the artwork.
      */
-    fun trackShare(artworkId: String, hasStencil: Boolean, strokeCount: Int)
+    fun trackShare(hasStencil: Boolean)
 
     /**
      * Logs an artwork save action to the device photo gallery.
      *
-     * @param artworkId Identifier of the saved artwork.
      * @param hasStencil True if the artwork was created using a stencil template.
-     * @param strokeCount Total number of drawing strokes in the artwork.
      */
-    fun trackSaveToGallery(artworkId: String, hasStencil: Boolean, strokeCount: Int)
+    fun trackSaveToGallery(hasStencil: Boolean)
 
     /**
      * Logs an artwork print action via Android PrintManager.
      *
-     * @param artworkId Identifier of the printed artwork.
      * @param hasStencil True if the artwork was created using a stencil template.
-     * @param strokeCount Total number of drawing strokes in the artwork.
      */
-    fun trackPrint(artworkId: String, hasStencil: Boolean, strokeCount: Int)
+    fun trackPrint(hasStencil: Boolean)
 
     /**
      * Logs a blank press or dead click where user interacted with an empty state or inactive area.
@@ -87,9 +81,9 @@ object NoOpAnalyticsTracker : AnalyticsTracker {
         durationSeconds: Long,
         params: Map<String, Any>
     ) = Unit
-    override fun trackShare(artworkId: String, hasStencil: Boolean, strokeCount: Int) = Unit
-    override fun trackSaveToGallery(artworkId: String, hasStencil: Boolean, strokeCount: Int) = Unit
-    override fun trackPrint(artworkId: String, hasStencil: Boolean, strokeCount: Int) = Unit
+    override fun trackShare(hasStencil: Boolean) = Unit
+    override fun trackSaveToGallery(hasStencil: Boolean) = Unit
+    override fun trackPrint(hasStencil: Boolean) = Unit
     override fun trackBlankPress(target: String, screenName: String) = Unit
     override fun trackEvent(eventName: String, params: Map<String, Any>) = Unit
     override fun setUserProperty(name: String, value: String?) = Unit

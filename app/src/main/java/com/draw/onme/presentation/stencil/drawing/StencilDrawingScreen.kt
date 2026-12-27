@@ -145,7 +145,6 @@ fun StencilDrawingScreen(
                 AnalyticsEvents.DRAWING_STARTED,
                 mapOf(
                     AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.STENCIL,
-                    AnalyticsEvents.Params.STENCIL_ID to currentStencilId,
                     AnalyticsEvents.Params.RESUMED_DRAFT to uiState.strokes.isNotEmpty()
                 )
             )
@@ -318,10 +317,7 @@ fun StencilDrawingScreen(
                     IconButton(
                         onClick = {
                             if (stencil != null && uiState.strokes.isNotEmpty()) {
-                                tracker.trackEvent(
-                                    "magic_wand_celebration",
-                                    mapOf("stencil_id" to currentStencilId, "stroke_count" to uiState.strokes.size)
-                                )
+                                tracker.trackEvent("magic_wand_celebration")
                                 coroutineScope.launch {
                                     val eval = evaluator.evaluate(stencil, uiState.strokes, STENCIL_CANVAS_SIZE)
                                     activeEvaluation = eval
@@ -354,8 +350,6 @@ fun StencilDrawingScreen(
                                         AnalyticsEvents.PIN_TO_FRIDGE,
                                         mapOf(
                                             AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.STENCIL,
-                                            AnalyticsEvents.Params.STENCIL_ID to currentStencilId,
-                                            AnalyticsEvents.Params.STROKE_COUNT to uiState.strokes.size
                                         )
                                     )
                                     coroutineScope.launch {

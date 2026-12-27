@@ -7,9 +7,9 @@ class FakeAnalyticsTracker : AnalyticsTracker {
 
     data class ScreenViewEvent(val screenName: String, val screenClass: String?)
     data class ScreenEngagementEvent(val screenName: String, val durationSeconds: Long, val params: Map<String, Any>)
-    data class ShareEvent(val artworkId: String, val hasStencil: Boolean, val strokeCount: Int)
-    data class SaveToGalleryEvent(val artworkId: String, val hasStencil: Boolean, val strokeCount: Int)
-    data class PrintEvent(val artworkId: String, val hasStencil: Boolean, val strokeCount: Int)
+    data class ShareEvent(val hasStencil: Boolean)
+    data class SaveToGalleryEvent(val hasStencil: Boolean)
+    data class PrintEvent(val hasStencil: Boolean)
     data class BlankPressEvent(val target: String, val screenName: String)
     data class CustomEvent(val eventName: String, val params: Map<String, Any>)
 
@@ -34,16 +34,16 @@ class FakeAnalyticsTracker : AnalyticsTracker {
         screenEngagements.add(ScreenEngagementEvent(screenName, durationSeconds, params))
     }
 
-    override fun trackShare(artworkId: String, hasStencil: Boolean, strokeCount: Int) {
-        shares.add(ShareEvent(artworkId, hasStencil, strokeCount))
+    override fun trackShare(hasStencil: Boolean) {
+        shares.add(ShareEvent(hasStencil))
     }
 
-    override fun trackSaveToGallery(artworkId: String, hasStencil: Boolean, strokeCount: Int) {
-        savesToGallery.add(SaveToGalleryEvent(artworkId, hasStencil, strokeCount))
+    override fun trackSaveToGallery(hasStencil: Boolean) {
+        savesToGallery.add(SaveToGalleryEvent(hasStencil))
     }
 
-    override fun trackPrint(artworkId: String, hasStencil: Boolean, strokeCount: Int) {
-        prints.add(PrintEvent(artworkId, hasStencil, strokeCount))
+    override fun trackPrint(hasStencil: Boolean) {
+        prints.add(PrintEvent(hasStencil))
     }
 
     override fun trackBlankPress(target: String, screenName: String) {

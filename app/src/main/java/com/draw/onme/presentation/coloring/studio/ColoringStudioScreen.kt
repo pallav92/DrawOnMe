@@ -156,7 +156,6 @@ fun ColoringStudioScreen(
                     AnalyticsEvents.DRAWING_STARTED,
                     mapOf(
                         AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.COLORING,
-                        AnalyticsEvents.Params.PAGE_ID to pageId,
                         AnalyticsEvents.Params.COLORING_MODE to coloringModeParam,
                         AnalyticsEvents.Params.RESUMED_DRAFT to uiState.hasArtwork
                     )
@@ -166,7 +165,6 @@ fun ColoringStudioScreen(
                 tracker.trackEvent(
                     AnalyticsEvents.COLORING_MODE_CHANGED,
                     mapOf(
-                        AnalyticsEvents.Params.PAGE_ID to pageId,
                         AnalyticsEvents.Params.FROM_MODE to coloringModeParam,
                         AnalyticsEvents.Params.TO_MODE to analyticsModeName(action.mode == ColoringMode.NUMBER)
                     )
@@ -195,7 +193,6 @@ fun ColoringStudioScreen(
             tracker.trackEvent(
                 AnalyticsEvents.COLORING_COMPLETED,
                 mapOf(
-                    AnalyticsEvents.Params.PAGE_ID to pageId,
                     AnalyticsEvents.Params.COLORING_MODE to coloringModeParam
                 )
             )
@@ -365,7 +362,6 @@ fun ColoringStudioScreen(
                                     AnalyticsEvents.PIN_TO_FRIDGE,
                                     mapOf(
                                         AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.COLORING,
-                                        AnalyticsEvents.Params.PAGE_ID to pageId,
                                         AnalyticsEvents.Params.COLORING_MODE to coloringModeParam
                                     )
                                 )

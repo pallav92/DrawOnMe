@@ -89,10 +89,3 @@ val AppScreen.analyticsName: String
         is AppScreen.ColoringStudio -> "coloring_studio"
         is AppScreen.FridgeGallery -> "fridge_gallery"
     }
-
-val AppScreen.analyticsParams: Map<String, Any>
-    get() = when (this) {
-        is AppScreen.StencilDrawing -> mapOf("stencil_id" to stencilId)
-        is AppScreen.ColoringStudio -> mapOf("page_id" to pageId)
-        else -> emptyMap()
-    }

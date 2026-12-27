@@ -2,7 +2,6 @@ package com.draw.onme.domain.analytics
 
 import com.draw.onme.presentation.navigation.AppScreen
 import com.draw.onme.presentation.navigation.analyticsName
-import com.draw.onme.presentation.navigation.analyticsParams
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -39,36 +38,30 @@ class AnalyticsTrackerTest {
     }
 
     @Test
-    fun `trackShare records artwork details`() {
-        tracker.trackShare(artworkId = "art_123", hasStencil = true, strokeCount = 8)
+    fun `trackShare records only template usage`() {
+        tracker.trackShare(hasStencil = true)
 
         assertEquals(1, tracker.shares.size)
         val share = tracker.shares.first()
-        assertEquals("art_123", share.artworkId)
         assertTrue(share.hasStencil)
-        assertEquals(8, share.strokeCount)
     }
 
     @Test
-    fun `trackPrint records artwork details`() {
-        tracker.trackPrint(artworkId = "art_456", hasStencil = false, strokeCount = 15)
+    fun `trackPrint records only template usage`() {
+        tracker.trackPrint(hasStencil = false)
 
         assertEquals(1, tracker.prints.size)
         val print = tracker.prints.first()
-        assertEquals("art_456", print.artworkId)
         assertEquals(false, print.hasStencil)
-        assertEquals(15, print.strokeCount)
     }
 
     @Test
-    fun `trackSaveToGallery records artwork details`() {
-        tracker.trackSaveToGallery(artworkId = "art_789", hasStencil = true, strokeCount = 20)
+    fun `trackSaveToGallery records only template usage`() {
+        tracker.trackSaveToGallery(hasStencil = true)
 
         assertEquals(1, tracker.savesToGallery.size)
         val save = tracker.savesToGallery.first()
-        assertEquals("art_789", save.artworkId)
         assertEquals(true, save.hasStencil)
-        assertEquals(20, save.strokeCount)
     }
 
     @Test
@@ -96,9 +89,7 @@ class AnalyticsTrackerTest {
         assertEquals("stencil_gallery", AppScreen.StencilGallery.analyticsName)
         assertEquals("stencil_drawing", AppScreen.StencilDrawing("house").analyticsName)
         assertEquals("fridge_gallery", AppScreen.FridgeGallery.analyticsName)
-
-        assertEquals("house", AppScreen.StencilDrawing("house").analyticsParams["stencil_id"])
-        assertTrue(AppScreen.FreeScribble.analyticsParams.isEmpty())
+        assertEquals("coloring_studio", AppScreen.ColoringStudio("picture").analyticsName)
     }
 
     @Test
@@ -138,8 +129,8 @@ class AnalyticsTrackerTest {
     fun `NoOpAnalyticsTracker executes safely without exceptions`() {
         NoOpAnalyticsTracker.trackScreenView("test")
         NoOpAnalyticsTracker.trackScreenEngagement("test", 10L)
-        NoOpAnalyticsTracker.trackShare("1", false, 1)
-        NoOpAnalyticsTracker.trackPrint("1", false, 1)
+        NoOpAnalyticsTracker.trackShare(false)
+        NoOpAnalyticsTracker.trackPrint(false)
         NoOpAnalyticsTracker.trackBlankPress("target", "screen")
         NoOpAnalyticsTracker.trackEvent("event")
     }

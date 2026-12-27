@@ -101,10 +101,7 @@ fun DrawOnMeApp(
     CompositionLocalProvider(
         LocalAnalyticsTracker provides tracker
     ) {
-        TrackScreenEngagement(
-            screenName = currentScreen.analyticsName,
-            params = currentScreen.analyticsParams
-        )
+        TrackScreenEngagement(screenName = currentScreen.analyticsName)
 
         Surface(
             modifier = modifier.fillMaxSize()
@@ -155,7 +152,7 @@ fun DrawOnMeApp(
                     selectedCategory = coloringCategory,
                     onSelectCategory = { coloringCategory = it },
                     onSelectPage = { pageId ->
-                        tracker.trackEvent("coloring_page_selected", mapOf("page_id" to pageId))
+                        tracker.trackEvent("coloring_page_selected")
                         backStack = backStack + AppScreen.ColoringStudio(pageId)
                     },
                     onNavigateBack = popBack
@@ -175,7 +172,7 @@ fun DrawOnMeApp(
             is AppScreen.StencilGallery -> {
                 StencilGalleryScreen(
                     onSelectStencil = { stencilId ->
-                        tracker.trackEvent("stencil_selected", mapOf("stencil_id" to stencilId))
+                        tracker.trackEvent("stencil_selected")
                         backStack = backStack + AppScreen.StencilDrawing(stencilId)
                     },
                     onNavigateBack = popBack

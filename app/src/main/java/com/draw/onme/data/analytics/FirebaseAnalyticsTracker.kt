@@ -33,30 +33,24 @@ class FirebaseAnalyticsTracker(
         firebaseAnalytics.logEvent(EVENT_SCREEN_ENGAGEMENT, bundle)
     }
 
-    override fun trackShare(artworkId: String, hasStencil: Boolean, strokeCount: Int) {
+    override fun trackShare(hasStencil: Boolean) {
         val bundle = Bundle().apply {
             putString(FirebaseAnalytics.Param.CONTENT_TYPE, "artwork")
-            putString(FirebaseAnalytics.Param.ITEM_ID, artworkId)
             putBoolean("has_stencil", hasStencil)
-            putInt("stroke_count", strokeCount)
         }
         firebaseAnalytics.logEvent(FirebaseAnalytics.Event.SHARE, bundle)
     }
 
-    override fun trackSaveToGallery(artworkId: String, hasStencil: Boolean, strokeCount: Int) {
+    override fun trackSaveToGallery(hasStencil: Boolean) {
         val bundle = Bundle().apply {
-            putString(FirebaseAnalytics.Param.ITEM_ID, artworkId)
             putBoolean("has_stencil", hasStencil)
-            putInt("stroke_count", strokeCount)
         }
         firebaseAnalytics.logEvent(EVENT_SAVE_TO_GALLERY, bundle)
     }
 
-    override fun trackPrint(artworkId: String, hasStencil: Boolean, strokeCount: Int) {
+    override fun trackPrint(hasStencil: Boolean) {
         val bundle = Bundle().apply {
-            putString(FirebaseAnalytics.Param.ITEM_ID, artworkId)
             putBoolean("has_stencil", hasStencil)
-            putInt("stroke_count", strokeCount)
         }
         firebaseAnalytics.logEvent(EVENT_PRINT_ARTWORK, bundle)
     }

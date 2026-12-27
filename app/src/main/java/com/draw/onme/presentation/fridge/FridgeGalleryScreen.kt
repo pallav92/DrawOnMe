@@ -185,13 +185,13 @@ fun FridgeGalleryScreen(
                         artwork = artwork,
                         onClick = { previewArtwork = artwork },
                         onShare = {
-                            tracker.trackShare(artwork.id, artwork.stencilId != null, artwork.strokes.size)
+                            tracker.trackShare(artwork.stencilId != null)
                             coroutineScope.launch {
                                 ArtworkImageExporter.shareArtwork(context, artwork)
                             }
                         },
                         onSave = {
-                            tracker.trackSaveToGallery(artwork.id, artwork.stencilId != null, artwork.strokes.size)
+                            tracker.trackSaveToGallery(artwork.stencilId != null)
                             coroutineScope.launch {
                                 val result = ArtworkImageExporter.saveToGallery(context, artwork)
                                 if (result.isSuccess) {
@@ -299,13 +299,13 @@ fun FridgeGalleryScreen(
                 artwork = target,
                 onDismiss = { previewArtwork = null },
                 onShare = {
-                    tracker.trackShare(target.id, target.stencilId != null, target.strokes.size)
+                    tracker.trackShare(target.stencilId != null)
                     coroutineScope.launch {
                         ArtworkImageExporter.shareArtwork(context, target)
                     }
                 },
                 onSaveToGallery = {
-                    tracker.trackSaveToGallery(target.id, target.stencilId != null, target.strokes.size)
+                    tracker.trackSaveToGallery(target.stencilId != null)
                     coroutineScope.launch {
                         val result = ArtworkImageExporter.saveToGallery(context, target)
                         if (result.isSuccess) {
@@ -316,7 +316,7 @@ fun FridgeGalleryScreen(
                     }
                 },
                 onPrint = {
-                    tracker.trackPrint(target.id, target.stencilId != null, target.strokes.size)
+                    tracker.trackPrint(target.stencilId != null)
                     ArtworkImageExporter.printArtwork(context, target)
                 },
                 isLandscape = isLandscape

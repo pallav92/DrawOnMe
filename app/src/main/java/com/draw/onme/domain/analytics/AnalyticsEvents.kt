@@ -18,9 +18,6 @@ object AnalyticsEvents {
         const val FROM_MODE = "from_mode"
         const val TO_MODE = "to_mode"
         const val RESUMED_DRAFT = "resumed_draft"
-        const val STENCIL_ID = "stencil_id"
-        const val PAGE_ID = "page_id"
-        const val STROKE_COUNT = "stroke_count"
     }
 
     /** Values for [Params.SOURCE]; they match the emitting screen's `analyticsName`. */

@@ -219,7 +219,6 @@ fun ScribbleScreenContent(
                                     AnalyticsEvents.PIN_TO_FRIDGE,
                                     mapOf(
                                         AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.FREE_SCRIBBLE,
-                                        AnalyticsEvents.Params.STROKE_COUNT to uiState.strokes.size
                                     )
                                 )
                                 onPinToFridge()
