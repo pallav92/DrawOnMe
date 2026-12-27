@@ -5,6 +5,7 @@ import com.draw.onme.domain.model.ColoringDraft
 import com.draw.onme.domain.model.ColoringMode
 import com.draw.onme.domain.model.ColoringTool
 import com.draw.onme.domain.model.Point
+import com.draw.onme.domain.model.RegionLabelPlacement
 import com.draw.onme.domain.model.StrokeColor
 import com.draw.onme.domain.repository.ColoringDraftRepository
 import com.draw.onme.presentation.coloring.components.ColoringModeLabels
@@ -408,6 +409,50 @@ class ColoringViewModelTest {
     }
 
     @Test
+    fun twoWrongTapsHintWithoutEditingAndExpire() = runTest {
+        val drafts = FakeColoringDraftRepository()
+        val vm = ColoringViewModel("pbn_rainbow_flower", bookRepo, drafts)
+        advanceUntilIdle()
+        vm.onAction(ColoringAction.SelectColor(StrokeColor.Red))
+        val wrong = ColoringAction.TapCanvas(Point(500f, 380f))
+        assertFalse(vm.onAction(wrong))
+        assertEquals(null, vm.uiState.value.hintRegionId)
+        advanceUntilIdle()
+        assertFalse(vm.onAction(wrong))
+        assertEquals("petal_n", vm.uiState.value.hintRegionId)
+        assertFalse(vm.uiState.value.canUndo)
+        assertFalse(vm.uiState.value.hasArtwork)
+        advanceUntilIdle()
+        assertEquals(null, drafts.savedDraft)
+        assertEquals(null, vm.uiState.value.hintRegionId)
+    }
+
+    @Test
+    fun changingSwatchOrModeAndSuccessfulFillResetHints() = runTest {
+        val vm = ColoringViewModel("pbn_rainbow_flower", bookRepo)
+        val center = ColoringAction.TapCanvas(Point(500f, 380f))
+        vm.onAction(ColoringAction.SelectColor(StrokeColor.Red))
+        repeat(2) { vm.onAction(center) }
+        vm.onAction(ColoringAction.SelectColor(StrokeColor.Yellow))
+        assertEquals(null, vm.uiState.value.hintRegionId)
+        vm.onAction(center)
+        assertEquals(null, vm.uiState.value.hintRegionId)
+        vm.onAction(center)
+        assertNotNull(vm.uiState.value.hintRegionId)
+        vm.onAction(ColoringAction.SelectColoringMode(ColoringMode.FREE))
+        assertEquals(null, vm.uiState.value.hintRegionId)
+        vm.onAction(ColoringAction.SelectColoringMode(ColoringMode.NUMBER))
+        val north = ColoringAction.TapCanvas(Point(500f, 200f))
+        repeat(2) { vm.onAction(north) }
+        assertEquals("flower_center", vm.uiState.value.hintRegionId)
+        assertTrue(vm.onAction(center))
+        assertEquals(null, vm.uiState.value.hintRegionId)
+        repeat(2) { vm.onAction(north) }
+        assertEquals(null, vm.uiState.value.hintRegionId)
+        advanceUntilIdle()
+    }
+
+    @Test
     fun drawingStartRequiresAnAcceptedFillOrFinishedStroke() = runTest {
         val vm = ColoringViewModel("pbn_rainbow_flower", bookRepo)
         assertFalse(vm.onAction(ColoringAction.TapCanvas(Point(0f, 0f))))
@@ -427,5 +472,21 @@ class ColoringViewModelTest {
         assertFalse(blank.onAction(ColoringAction.EndStroke))
         assertFalse(blank.onAction(dot))
         assertTrue(blank.onAction(ColoringAction.EndStroke))
+    }
+
+    @Test
+    fun everyNumberedPictureCanBeCompletedByTappingItsNumbers() = runTest {
+        val missed = mutableListOf<String>()
+        for (page in bookRepo.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_PAINT_BY_NUMBER)) {
+            val vm = ColoringViewModel(page.id, bookRepo)
+            val labels = RegionLabelPlacement.computeLabelPoints(page.regions, page.outlines)
+            for (region in page.regions) {
+                val point = labels.getValue(region.id)
+                vm.onAction(ColoringAction.SelectColor(page.effectiveTargetColor(region)))
+                vm.onAction(ColoringAction.TapCanvas(Point(point.x * 1000f, point.y * 1000f)))
+                if (region.id !in vm.uiState.value.fills) missed += "${page.id}.${region.id}"
+            }
+        }
+        assertTrue("Unreachable numbers: $missed", missed.isEmpty())
     }
 }

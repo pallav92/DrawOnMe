@@ -3,6 +3,7 @@ package com.draw.onme.presentation.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -85,6 +86,7 @@ fun DrawOnMeApp(
     // Held above the screens, which leave composition on navigation, so coming back from a page
     // lands on the same spot of the coloring book.
     val coloringGridState = rememberLazyGridState()
+    val categoryScroll = rememberScrollState()
     var coloringCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ALL_CATEGORIES) }
 
     val canGoBack = backStack.size > 1 && currentScreen !is AppScreen.Splash
@@ -149,6 +151,7 @@ fun DrawOnMeApp(
                     repository = coloringBookRepo,
                     draftRepository = coloringDraftRepo,
                     gridState = coloringGridState,
+                    categoryScroll = categoryScroll,
                     selectedCategory = coloringCategory,
                     onSelectCategory = { coloringCategory = it },
                     onSelectPage = { pageId ->
@@ -162,6 +165,8 @@ fun DrawOnMeApp(
             is AppScreen.ColoringStudio -> {
                 ColoringStudioScreen(
                     pageId = currentScreen.pageId,
+                    openInNumbers = backStack.getOrNull(backStack.lastIndex - 1) == AppScreen.ColoringGallery &&
+                        coloringCategory == InMemoryColoringBookRepository.CATEGORY_PAINT_BY_NUMBER,
                     onNavigateBack = popBack,
                     repository = coloringBookRepo,
                     draftRepository = coloringDraftRepo,

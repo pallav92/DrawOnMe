@@ -53,7 +53,7 @@ class InMemoryColoringBookRepositoryTest {
     fun testFantasyAndNature_haveAtLeastNineColoringAreas() {
         val pages = repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_FANTASY) +
             repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_NATURE)
-        assertEquals(6, pages.size)
+        assertEquals(7, pages.size)
         for (page in pages) {
             assertTrue(
                 "Page ${page.id} ('${page.title}') should have >= 9 coloring areas, found ${page.regions.size}",
@@ -78,16 +78,20 @@ class InMemoryColoringBookRepositoryTest {
         assertEquals(4, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_ANIMALS).size)
         assertEquals(40, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_VEHICLES).size)
         assertEquals(4, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_FANTASY).size)
-        assertEquals(2, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_NATURE).size)
+        assertEquals(3, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_NATURE).size)
         assertEquals(4, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_DINOS).size)
-        assertEquals(1, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_PAINT_BY_NUMBER).size)
+        assertEquals(55, repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_PAINT_BY_NUMBER).size)
     }
 
     @Test
     fun testPaintByNumber_pageHasFixedNumberedPaletteOnEveryRegion() {
         val pbnPages = repository.getPagesByCategory(InMemoryColoringBookRepository.CATEGORY_PAINT_BY_NUMBER)
-        assertEquals(1, pbnPages.size)
-        val page = pbnPages.first()
+        val expected = repository.getColoringPages().filter { it.regions.isNotEmpty() }
+        assertEquals(expected, pbnPages)
+        assertTrue(pbnPages.all { it.effectiveNumberedPalette.isNotEmpty() })
+        assertEquals(listOf("happy_puppy", "vehicle_race_car", "dino_stegosaurus", "friendly_dragon"),
+            pbnPages.take(4).map { it.id })
+        val page = pbnPages.single { it.id == "pbn_rainbow_flower" }
         assertTrue("Every region must declare a targetColor", page.isPaintByNumber)
         assertTrue("Numbered palette should have multiple distinct colors", page.numberedPalette.size > 1)
     }

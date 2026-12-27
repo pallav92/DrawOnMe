@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.draw.onme.domain.model.ColoringDraft
 import com.draw.onme.domain.model.ColoringPage
+import com.draw.onme.domain.model.isComplete
 import com.draw.onme.domain.model.PointInPolygon
 import com.draw.onme.presentation.coloring.ColoringViewModel.Companion.CANONICAL_SIZE
 
@@ -93,7 +94,7 @@ fun ColoringCard(
         Color(0xFF37474F)
     }
 
-    val isCompleted = page.regions.isNotEmpty() && (draft?.fills?.size ?: 0) >= page.regions.size
+    val isCompleted = page.isComplete(draft?.fills.orEmpty())
     val hasFills = (draft?.fills?.isNotEmpty() == true) || (draft?.strokes?.isNotEmpty() == true)
     val sortedRegions = remember(page) {
         page.regions.sortedByDescending { PointInPolygon.calculateArea(it.boundaryPoints) }
@@ -271,7 +272,7 @@ fun ColoringCard(
                         }
                     }
                 } else if (hasFills && page.regions.isNotEmpty()) {
-                    val filledCount = draft?.fills?.size ?: 0
+                    val filledCount = page.regions.count { it.id in draft?.fills.orEmpty() }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
@@ -309,11 +310,10 @@ fun ColoringCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Title & region count
-            Row(
+            // Give long titles the full width, including on compact phones.
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = page.title,
@@ -323,8 +323,7 @@ fun ColoringCard(
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 // Blank canvases have no parts, and their thumbnail already says "Free Draw"
@@ -332,8 +331,7 @@ fun ColoringCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = if (isCompleted) Color(0xFF2E7D32).copy(alpha = 0.15f)
-                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(start = 6.dp)
+                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                     ) {
                         Text(
                             text = if (isCompleted) "Completed" else "${page.regions.size} parts",

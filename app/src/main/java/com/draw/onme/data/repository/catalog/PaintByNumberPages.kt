@@ -1,6 +1,6 @@
 package com.draw.onme.data.repository.catalog
 
-import com.draw.onme.data.repository.InMemoryColoringBookRepository.Companion.CATEGORY_PAINT_BY_NUMBER
+import com.draw.onme.data.repository.InMemoryColoringBookRepository.Companion.CATEGORY_NATURE
 import com.draw.onme.data.repository.catalog.ColoringPageGenerators.circlePoints
 import com.draw.onme.data.repository.catalog.ColoringPageGenerators.createPage
 import com.draw.onme.data.repository.catalog.ColoringPageGenerators.ovalPoints
@@ -18,7 +18,7 @@ internal val PaintByNumberPages: List<ColoringPage> = listOf(
     createPage(
         id = "pbn_rainbow_flower",
         title = "Rainbow Number Flower",
-        category = CATEGORY_PAINT_BY_NUMBER,
+        category = CATEGORY_NATURE,
         iconEmoji = "🌼",
         difficulty = "Medium",
         regions = listOf(

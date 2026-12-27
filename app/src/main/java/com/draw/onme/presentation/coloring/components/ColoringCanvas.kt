@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke as OutlineStroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -430,12 +431,19 @@ fun ColoringCanvas(
                         drawPath(
                             path = path,
                             color = outlineColor,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            style = OutlineStroke(
                                 width = outline.strokeWidth * 1.5f,
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             )
                         )
+                    }
+
+                    // Overlay only. A white halo keeps the matching outline visible in both themes.
+                    uiState.hintRegionId?.let { regionPaths[it] }?.let { path ->
+                        val halo = OutlineStroke(width = 21f, join = StrokeJoin.Round)
+                        drawPath(path, Color.White, style = halo)
+                        drawPath(path, Color(0xFF00796B), style = OutlineStroke(width = 12f, join = StrokeJoin.Round))
                     }
                 }
             }
@@ -492,7 +500,7 @@ private fun DrawScope.drawColoringStroke(stroke: Stroke) {
     drawPath(
         path = path,
         color = drawColor,
-        style = androidx.compose.ui.graphics.drawscope.Stroke(
+        style = OutlineStroke(
             width = stroke.strokeWidth,
             cap = StrokeCap.Round,
             join = StrokeJoin.Round

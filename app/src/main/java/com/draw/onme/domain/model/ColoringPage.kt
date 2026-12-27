@@ -129,3 +129,6 @@ data class ColoringDraft(
     val strokes: List<Stroke> = emptyList(),
     val customFills: List<ClosedAreaFill> = emptyList()
 )
+
+fun ColoringPage.isComplete(fills: Map<String, StrokeColor>): Boolean =
+    regions.isNotEmpty() && regions.all { it.id in fills }

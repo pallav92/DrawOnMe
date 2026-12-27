@@ -173,21 +173,18 @@ internal object RegionLabelPlacement {
 
         val lineSegments = outlines.flatMap(::segmentsOf)
 
-        // The tap handler fills the *smallest* region containing the tapped point when regions
-        // overlap, so a label can only safely sit where no smaller region also claims the spot.
-        val areas = regions.associate { it.id to PointInPolygon.calculateArea(it.boundaryPoints) }
-        fun smallerBoundariesFor(region: ColoringRegion): List<List<Point>> {
-            val ownArea = areas.getValue(region.id)
-            return regions.filter { it.id != region.id && areas.getValue(it.id) < ownArea }
-                .map { it.boundaryPoints }
-        }
+        // minByOrNull in the tap handler gives equal-area ties to the first region in
+        // catalog order. Stable sorting keeps that same priority for overlapping labels.
+        val hitOrder = regions.sortedBy { PointInPolygon.calculateArea(it.boundaryPoints) }
 
         if (regions.size == 1) {
             val only = regions[0]
             return mapOf(only.id to anchorFor(only.boundaryPoints, lineSegments, emptyList()))
         }
 
-        val smallerBoundariesByRegion = regions.map { smallerBoundariesFor(it) }
+        val smallerBoundariesByRegion = regions.map { region ->
+            hitOrder.takeWhile { it.id != region.id }.map { it.boundaryPoints }
+        }
         val avoidSegmentsByRegion = smallerBoundariesByRegion.map { smallerBoundaries ->
             lineSegments + smallerBoundaries.flatMap(::polygonSegments)
         }

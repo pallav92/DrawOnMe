@@ -53,7 +53,9 @@ class ColoringViewModel(
 
     /** Latest draft save; each save waits for the previous one so they reach disk in order. */
     private var saveJob: Job? = null
+    private var wrongTaps = 0
     private var hasStartedDrawing = false
+    private var feedbackJob: Job? = null
 
     private val loadedPage = bookRepository.getPageById(pageId)
 
@@ -128,6 +130,7 @@ class ColoringViewModel(
     }
 
     private fun handleStudioOpened() {
+        resetFeedback()
         val repository = draftRepository ?: return
         val opened = _uiState.value
         if (!opened.hasArtwork) return
@@ -201,13 +204,31 @@ class ColoringViewModel(
     }
 
     private fun rejectIncorrectTap(regionId: String) {
-        _uiState.update { it.copy(incorrectTapRegionId = regionId) }
-        viewModelScope.launch {
+        val state = _uiState.value
+        val page = state.page ?: return
+        wrongTaps++
+        val hint = if (wrongTaps >= 2) {
+            page.regions.firstOrNull {
+                it.id !in state.fills && page.effectiveTargetColor(it) == state.selectedColor
+            }?.id
+        } else null
+
+        feedbackJob?.cancel()
+        _uiState.update { it.copy(incorrectTapRegionId = regionId, hintRegionId = hint) }
+        feedbackJob = viewModelScope.launch {
             delay(INCORRECT_TAP_FLASH_MS)
-            _uiState.update { state ->
-                if (state.incorrectTapRegionId == regionId) state.copy(incorrectTapRegionId = null) else state
+            _uiState.update { it.copy(incorrectTapRegionId = null) }
+            if (hint != null) {
+                delay(1200L)
+                _uiState.update { it.copy(hintRegionId = null) }
             }
         }
+    }
+
+    private fun resetFeedback() {
+        wrongTaps = 0
+        feedbackJob?.cancel()
+        _uiState.update { it.copy(incorrectTapRegionId = null, hintRegionId = null) }
     }
 
     private fun handleStartStroke(point: Point) {
@@ -281,6 +302,7 @@ class ColoringViewModel(
     }
 
     private fun handleSelectColor(color: StrokeColor) {
+        if (color != _uiState.value.selectedColor) resetFeedback()
         _uiState.update { state ->
             val updatedColors = if (state.isPaintByNumber || state.availableColors.any { it.argb == color.argb }) {
                 state.availableColors
@@ -295,6 +317,7 @@ class ColoringViewModel(
     }
 
     private fun handleSelectColoringMode(mode: ColoringMode) {
+        if (mode != _uiState.value.coloringMode) resetFeedback()
         val page = _uiState.value.page ?: return
         // Blank canvases have no numbered regions; they stay in free crayon mode always.
         if (page.regions.isEmpty()) return
@@ -405,6 +428,7 @@ class ColoringViewModel(
     }
 
     private fun persistDraft() {
+        resetFeedback()
         if (draftRepository != null) {
             val state = _uiState.value
             val previousSave = saveJob

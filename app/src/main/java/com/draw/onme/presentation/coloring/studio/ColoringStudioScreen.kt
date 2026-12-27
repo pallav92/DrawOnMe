@@ -91,6 +91,7 @@ fun ColoringStudioScreen(
     repository: ColoringBookRepository = remember { InMemoryColoringBookRepository() },
     draftRepository: ColoringDraftRepository? = null,
     artworkRepository: ArtworkRepository? = null,
+    openInNumbers: Boolean = false,
     preferencesRepository: ColoringPreferencesRepository? = null,
     viewModel: ColoringViewModel = viewModel(
         key = "coloring_vm_$pageId",
@@ -104,6 +105,7 @@ fun ColoringStudioScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.onAction(ColoringAction.StudioOpened)
+        if (openInNumbers) viewModel.onAction(ColoringAction.SelectColoringMode(ColoringMode.NUMBER))
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

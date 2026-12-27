@@ -1,5 +1,6 @@
 package com.draw.onme.presentation.coloring.gallery
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,6 +72,7 @@ fun ColoringGalleryScreen(
     repository: ColoringBookRepository = remember { InMemoryColoringBookRepository() },
     draftRepository: ColoringDraftRepository? = null,
     gridState: LazyGridState = rememberLazyGridState(),
+    categoryScroll: ScrollState = rememberScrollState(),
     selectedCategory: String = ALL_CATEGORIES,
     onSelectCategory: (String) -> Unit = {}
 ) {
@@ -143,7 +145,7 @@ fun ColoringGalleryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(categoryScroll)
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -152,7 +154,12 @@ fun ColoringGalleryScreen(
                     CategoryFilterChip(
                         category = cat,
                         isSelected = cat == selectedCategory,
-                        onSelect = onSelectCategory
+                        onSelect = { category ->
+                            if (category != selectedCategory) {
+                                gridState.requestScrollToItem(0)
+                                onSelectCategory(category)
+                            }
+                        }
                     )
                 }
             }
@@ -230,6 +237,7 @@ private fun CategoryFilterChip(
     modifier: Modifier = Modifier
 ) {
     val emoji = when (category) {
+        InMemoryColoringBookRepository.CATEGORY_PAINT_BY_NUMBER -> "🔢 "
         InMemoryColoringBookRepository.CATEGORY_CREATE -> "🎨 "
         InMemoryColoringBookRepository.CATEGORY_ANIMALS -> "🐶 "
         InMemoryColoringBookRepository.CATEGORY_VEHICLES -> "🚗 "

@@ -22,43 +22,38 @@ import kotlin.math.sin
  */
 class InMemoryColoringBookRepository : ColoringBookRepository {
 
-    private val pages: List<ColoringPage> = listOf(
-        // Creative Free Drawing
-        createBlankCanvasPage(),
-
-        // Category 1: Animals & Pets (Minimal, clean, child-friendly)
-        createHappyPuppyPage(),
-        createPlayfulKittenPage(),
-        createCheerfulDolphinPage(),
-        createWiseOwlPage()
-    ) + VehicleColoringPages + listOf(
-        // Category 3: Fairy Tale & Fantasy (Original minimal shapes)
-        createFriendlyDragonPage(),
-        createMagicCastlePage(),
-        createFlutteringButterflyPage(),
-        createFairyWandPage(),
-
-        // Category 4: Flowers & Nature (Original minimal nature shapes)
-        createBloomingFlowerPage(),
-        createRainbowSunPage()
-    ) + DinoColoringPages + PaintByNumberPages
+    // Interleave subjects without changing the order inside a subject.
+    private val pages: List<ColoringPage> = buildList {
+        val groups = listOf(
+            listOf(createHappyPuppyPage(), createPlayfulKittenPage(), createCheerfulDolphinPage(), createWiseOwlPage()),
+            VehicleColoringPages,
+            DinoColoringPages,
+            listOf(createFriendlyDragonPage(), createMagicCastlePage(), createFlutteringButterflyPage(), createFairyWandPage()),
+            listOf(createBloomingFlowerPage(), createRainbowSunPage()) + PaintByNumberPages,
+            listOf(createBlankCanvasPage())
+        )
+        for (index in 0 until groups.maxOf { it.size }) {
+            groups.forEach { group -> group.getOrNull(index)?.let { add(it) } }
+        }
+    }
 
     override fun getColoringPages(): List<ColoringPage> = pages
 
     override fun getPageById(id: String): ColoringPage? = pages.firstOrNull { it.id == id }
 
     override fun getCategories(): List<String> = listOf(
-        CATEGORY_CREATE,
+        CATEGORY_PAINT_BY_NUMBER,
         CATEGORY_ANIMALS,
         CATEGORY_VEHICLES,
         CATEGORY_FANTASY,
         CATEGORY_NATURE,
         CATEGORY_DINOS,
-        CATEGORY_PAINT_BY_NUMBER
+        CATEGORY_CREATE
     )
 
     override fun getPagesByCategory(category: String): List<ColoringPage> =
-        pages.filter { it.category == category }
+        if (category == CATEGORY_PAINT_BY_NUMBER) pages.filter { it.regions.isNotEmpty() }
+        else pages.filter { it.category == category }
 
     companion object {
         const val BLANK_CANVAS_ID = "blank_canvas"

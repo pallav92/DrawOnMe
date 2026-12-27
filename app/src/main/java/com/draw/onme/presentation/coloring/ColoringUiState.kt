@@ -7,6 +7,7 @@ import com.draw.onme.domain.model.ColoringTool
 import com.draw.onme.domain.model.Point
 import com.draw.onme.domain.model.Stroke
 import com.draw.onme.domain.model.StrokeColor
+import com.draw.onme.domain.model.isComplete
 
 /**
  * UI State for the Coloring Book Studio screen.
@@ -27,6 +28,7 @@ data class ColoringUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val showClearDialog: Boolean = false,
+    val hintRegionId: String? = null,
     val incorrectTapRegionId: String? = null,
     val coloringMode: ColoringMode = ColoringMode.NUMBER
 ) {
@@ -35,9 +37,9 @@ data class ColoringUiState(
      */
     val completionFraction: Float
         get() {
-            val total = page?.regions?.size ?: 0
+            val total = page?.regions?.size ?: return 0f
             if (total == 0) return 0f
-            val colored = fills.size.coerceAtMost(total)
+            val colored = page.regions.count { it.id in fills }
             return colored.toFloat() / total
         }
 
@@ -46,7 +48,7 @@ data class ColoringUiState(
      * which have no regions to complete.
      */
     val isAllRegionsFilled: Boolean
-        get() = supportsBucketFill && fills.size >= page?.regions.orEmpty().size
+        get() = page?.isComplete(fills) == true
 
     /**
      * Whether anything has been colored or drawn on this page.
