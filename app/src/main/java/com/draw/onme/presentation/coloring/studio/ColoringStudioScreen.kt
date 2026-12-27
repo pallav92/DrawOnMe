@@ -116,7 +116,7 @@ fun ColoringStudioScreen(
     var showModeWalkthrough by rememberSaveable(pageId) { mutableStateOf(false) }
     var modeSwitcherBounds by remember { mutableStateOf<Rect?>(null) }
     var hasCelebratedThisSession by rememberSaveable(pageId) { mutableStateOf(false) }
-    var hasStartedColoring by rememberSaveable(pageId) { mutableStateOf(false) }
+    var completedHere by rememberSaveable(pageId) { mutableStateOf(false) }
     val coloringModeParam = analyticsModeName(uiState.isPaintByNumber)
 
     val onDismissWalkthrough: () -> Unit = {
@@ -149,18 +149,22 @@ fun ColoringStudioScreen(
     }
 
     val onColoringAction: (ColoringAction) -> Unit = { action ->
-        when (action) {
-            is ColoringAction.TapCanvas, is ColoringAction.StartStroke -> if (!hasStartedColoring) {
-                hasStartedColoring = true
-                tracker.trackEvent(
-                    AnalyticsEvents.DRAWING_STARTED,
-                    mapOf(
-                        AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.COLORING,
-                        AnalyticsEvents.Params.COLORING_MODE to coloringModeParam,
-                        AnalyticsEvents.Params.RESUMED_DRAFT to uiState.hasArtwork
-                    )
+        val before = viewModel.uiState.value
+        val started = viewModel.onAction(action)
+        if (!before.isAllRegionsFilled && viewModel.uiState.value.isAllRegionsFilled) {
+            completedHere = true
+        }
+        if (started) {
+            tracker.trackEvent(
+                AnalyticsEvents.DRAWING_STARTED,
+                mapOf(
+                    AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.COLORING,
+                    AnalyticsEvents.Params.COLORING_MODE to analyticsModeName(before.isPaintByNumber),
+                    AnalyticsEvents.Params.RESUMED_DRAFT to before.hasArtwork
                 )
-            }
+            )
+        }
+        when (action) {
             is ColoringAction.SelectColoringMode -> if (action.mode != uiState.coloringMode) {
                 tracker.trackEvent(
                     AnalyticsEvents.COLORING_MODE_CHANGED,
@@ -171,10 +175,12 @@ fun ColoringStudioScreen(
                 )
             }
             // A cleared page can be finished, and celebrated, all over again.
-            is ColoringAction.ConfirmClear -> hasCelebratedThisSession = false
+            is ColoringAction.ConfirmClear -> {
+                completedHere = false
+                hasCelebratedThisSession = false
+            }
             else -> Unit
         }
-        viewModel.onAction(action)
     }
 
     LaunchedEffect(showPinnedToast) {
@@ -187,7 +193,7 @@ fun ColoringStudioScreen(
     // Automatically trigger joyful confetti when all regions of a coloring page are filled! Only
     // when that happens here: reopening a page that was already finished is not a new completion.
     LaunchedEffect(uiState.isAllRegionsFilled) {
-        if (uiState.isAllRegionsFilled && hasStartedColoring && !hasCelebratedThisSession) {
+        if (uiState.isAllRegionsFilled && completedHere && !hasCelebratedThisSession) {
             hasCelebratedThisSession = true
             showCelebration = true
             tracker.trackEvent(

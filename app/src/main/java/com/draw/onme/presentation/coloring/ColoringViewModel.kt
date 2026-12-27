@@ -53,6 +53,7 @@ class ColoringViewModel(
 
     /** Latest draft save; each save waits for the previous one so they reach disk in order. */
     private var saveJob: Job? = null
+    private var hasStartedDrawing = false
 
     private val loadedPage = bookRepository.getPageById(pageId)
 
@@ -96,7 +97,9 @@ class ColoringViewModel(
         }
     }
 
-    fun onAction(action: ColoringAction) {
+    /** Only the first committed mark starts a drawing. This page's ViewModel survives gallery visits. */
+    fun onAction(action: ColoringAction): Boolean {
+        val before = _uiState.value
         when (action) {
             is ColoringAction.StudioOpened -> handleStudioOpened()
             is ColoringAction.TapCanvas -> handleTapCanvas(action.point)
@@ -114,6 +117,14 @@ class ColoringViewModel(
             is ColoringAction.ConfirmClear -> handleConfirmClear()
             is ColoringAction.DismissClear -> handleDismissClear()
         }
+        val committed = when (action) {
+            is ColoringAction.TapCanvas -> before.fills !== _uiState.value.fills
+            ColoringAction.EndStroke -> before.strokes !== _uiState.value.strokes
+            else -> false
+        }
+        if (!committed || hasStartedDrawing) return false
+        hasStartedDrawing = true
+        return true
     }
 
     private fun handleStudioOpened() {

@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.draw.onme.data.repository.InMemoryStencilRepository
 import com.draw.onme.domain.analytics.AnalyticsEvents
+import com.draw.onme.domain.model.DrawingTool
 import com.draw.onme.domain.model.SavedArtwork
 import com.draw.onme.domain.model.Stencil
 import com.draw.onme.domain.repository.ArtworkRepository
@@ -139,17 +140,21 @@ fun StencilDrawingScreen(
     var activeEvaluation by remember { mutableStateOf<StencilEvaluation?>(null) }
     var hasStartedDrawing by rememberSaveable(currentStencilId) { mutableStateOf(false) }
     val onCanvasAction: (ScribbleAction) -> Unit = { action ->
-        if (action is ScribbleAction.StartStroke && !hasStartedDrawing) {
+        val before = viewModel.uiState.value.strokes
+        viewModel.onAction(action)
+        val after = viewModel.uiState.value.strokes
+        if (!hasStartedDrawing && action is ScribbleAction.EndStroke &&
+            after.size > before.size && after.last().tool == DrawingTool.PEN
+        ) {
             hasStartedDrawing = true
             tracker.trackEvent(
                 AnalyticsEvents.DRAWING_STARTED,
                 mapOf(
                     AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.STENCIL,
-                    AnalyticsEvents.Params.RESUMED_DRAFT to uiState.strokes.isNotEmpty()
+                    AnalyticsEvents.Params.RESUMED_DRAFT to before.isNotEmpty()
                 )
             )
         }
-        viewModel.onAction(action)
     }
 
     // Step-by-Step Guided Drawing state: -1 means "show all steps overview"

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.draw.onme.domain.analytics.AnalyticsEvents
+import com.draw.onme.domain.model.DrawingTool
 import com.draw.onme.domain.model.SavedArtwork
 import com.draw.onme.domain.repository.ArtworkRepository
 import com.draw.onme.domain.repository.BoardDraftRepository
@@ -98,17 +99,21 @@ fun ScribbleScreen(
     ScribbleScreenContent(
         uiState = uiState,
         onAction = { action ->
-            if (action is ScribbleAction.StartStroke && !hasStartedDrawing) {
+            val before = viewModel.uiState.value.strokes
+            viewModel.onAction(action)
+            val after = viewModel.uiState.value.strokes
+            if (!hasStartedDrawing && action is ScribbleAction.EndStroke &&
+                after.size > before.size && after.last().tool == DrawingTool.PEN
+            ) {
                 hasStartedDrawing = true
                 tracker.trackEvent(
                     AnalyticsEvents.DRAWING_STARTED,
                     mapOf(
                         AnalyticsEvents.Params.SOURCE to AnalyticsEvents.Sources.FREE_SCRIBBLE,
-                        AnalyticsEvents.Params.RESUMED_DRAFT to uiState.strokes.isNotEmpty()
+                        AnalyticsEvents.Params.RESUMED_DRAFT to before.isNotEmpty()
                     )
                 )
             }
-            viewModel.onAction(action)
         },
         onNavigateBack = onNavigateBack,
         onPinToFridge = {

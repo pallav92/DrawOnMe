@@ -406,4 +406,26 @@ class ColoringViewModelTest {
         assertEquals(ColoringModeLabels.SELECTED, ColoringModeLabels.fitting(screenWidthDp = 360, fontScale = 1f))
         assertEquals(ColoringModeLabels.NONE, ColoringModeLabels.fitting(screenWidthDp = 360, fontScale = 1.6f))
     }
+
+    @Test
+    fun drawingStartRequiresAnAcceptedFillOrFinishedStroke() = runTest {
+        val vm = ColoringViewModel("pbn_rainbow_flower", bookRepo)
+        assertFalse(vm.onAction(ColoringAction.TapCanvas(Point(0f, 0f))))
+        val center = ColoringAction.TapCanvas(Point(500f, 380f))
+        assertTrue(vm.onAction(center))
+        assertFalse(vm.onAction(center))
+        assertFalse(vm.onAction(ColoringAction.Undo))
+        assertFalse(vm.onAction(ColoringAction.Redo))
+        vm.onAction(ColoringAction.StudioOpened)
+        vm.onAction(ColoringAction.SelectColor(StrokeColor.Red))
+        assertFalse(vm.onAction(ColoringAction.TapCanvas(Point(500f, 200f))))
+        assertTrue("Second real fill is still applied", vm.uiState.value.fills.size == 2)
+        val blank = ColoringViewModel("blank_canvas", bookRepo)
+        val dot = ColoringAction.StartStroke(Point(100f, 120f))
+        assertFalse(blank.onAction(dot))
+        assertFalse(blank.onAction(ColoringAction.CancelStroke))
+        assertFalse(blank.onAction(ColoringAction.EndStroke))
+        assertFalse(blank.onAction(dot))
+        assertTrue(blank.onAction(ColoringAction.EndStroke))
+    }
 }
