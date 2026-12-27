@@ -1,7 +1,9 @@
 package com.draw.onme.data.repository
 
 import com.draw.onme.domain.model.ColoringDraft
+import com.draw.onme.domain.model.ColoringMode
 import com.draw.onme.domain.model.DrawingTool
+import com.draw.onme.domain.repository.latestUnfinished
 import com.draw.onme.domain.model.Point
 import com.draw.onme.domain.model.Stroke
 import com.draw.onme.domain.model.StrokeColor
@@ -107,5 +109,41 @@ class FileColoringDraftRepositoryTest {
         assertEquals(2, all.size)
         assertEquals(StrokeColor.Yellow.argb, all["puppy"]?.fills?.get("head")?.argb)
         assertEquals(StrokeColor.Orange.argb, all["kitten"]?.fills?.get("tail")?.argb)
+    }
+
+    @Test
+    fun latestDraftSurvivesRestartWithLegacyAndBrokenFiles() = runBlocking {
+        val book = InMemoryColoringBookRepository()
+        val legacy = File(tempDir, "coloring_magic_castle.json")
+        legacy.writeText("""{"pageId":"magic_castle","fills":{"gate":4293212469},"strokes":[]}""")
+        check(legacy.setLastModified(10000L))
+        File(tempDir, "coloring_wise_owl.json").writeText("{")
+        val puppy = ColoringDraft("happy_puppy", mapOf("head" to StrokeColor.Green),
+            editedAt = 20000L, mode = ColoringMode.FREE)
+        repository.saveDraft(puppy)
+        suspend fun latest() = book.latestUnfinished(FileColoringDraftRepository(tempDir).getAllDrafts().values)
+        assertEquals(puppy, latest())
+        repository.saveDraft(puppy.copy(fills = emptyMap()))
+        assertNull(repository.getDraft(puppy.pageId))
+        assertEquals("magic_castle", latest()?.pageId)
+        assertEquals(legacy.lastModified(), latest()?.editedAt)
+        repository.clearDraft("magic_castle")
+        assertNull(latest())
+    }
+
+    @Test
+    fun latestIgnoresCompletedUnknownAndEmptyPagesRegardlessOfOrder() {
+        val book = InMemoryColoringBookRepository()
+        val page = book.getPageById("happy_puppy")!!
+        val full = ColoringDraft(page.id, page.regions.associate { it.id to StrokeColor.Red }, editedAt = 10)
+        val older = ColoringDraft("magic_castle", mapOf("gate" to StrokeColor.Green), editedAt = 1)
+        val newest = ColoringDraft("blank_canvas", strokes = listOf(
+            Stroke(points = listOf(Point(1f, 2f)), color = StrokeColor.Blue, strokeWidth = 3f)
+        ), editedAt = 3)
+        val drafts = listOf(full, newest, older, ColoringDraft("wise_owl", editedAt = 7),
+            older.copy(pageId = "retired", editedAt = 9))
+        assertEquals(newest, book.latestUnfinished(drafts))
+        assertEquals(newest, book.latestUnfinished(drafts.reversed()))
+        assertNull(book.latestUnfinished(listOf(full, older.copy(fills = emptyMap()))))
     }
 }

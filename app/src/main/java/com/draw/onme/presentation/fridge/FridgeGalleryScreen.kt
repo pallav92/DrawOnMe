@@ -606,7 +606,7 @@ private fun PinnedArtworkCard(
 }
 
 @Composable
-private fun ArtworkThumbnailCanvas(
+internal fun ArtworkThumbnailCanvas(
     artwork: SavedArtwork,
     modifier: Modifier = Modifier
 ) {

@@ -6,40 +6,43 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.draw.onme.data.analytics.FirebaseAnalyticsTracker
 import com.draw.onme.data.repository.FileArtworkRepository
 import com.draw.onme.data.repository.FileBoardDraftRepository
 import com.draw.onme.data.repository.FileColoringDraftRepository
 import com.draw.onme.data.repository.InMemoryColoringBookRepository
+import com.draw.onme.domain.analytics.AnalyticsEvents
+import com.draw.onme.domain.analytics.AnalyticsTracker
+import com.draw.onme.domain.model.ColoringDraft
 import com.draw.onme.domain.repository.ArtworkRepository
 import com.draw.onme.domain.repository.BoardDraftRepository
 import com.draw.onme.domain.repository.ColoringBookRepository
 import com.draw.onme.domain.repository.ColoringDraftRepository
+import com.draw.onme.domain.repository.latestUnfinished
+import com.draw.onme.presentation.analytics.LocalAnalyticsTracker
+import com.draw.onme.presentation.analytics.TrackScreenEngagement
 import com.draw.onme.presentation.coloring.gallery.ALL_CATEGORIES
 import com.draw.onme.presentation.coloring.gallery.ColoringGalleryScreen
 import com.draw.onme.presentation.coloring.studio.ColoringStudioScreen
 import com.draw.onme.presentation.fridge.FridgeGalleryScreen
+import com.draw.onme.presentation.onboarding.ContinueColoring
 import com.draw.onme.presentation.onboarding.OnboardingScreen
 import com.draw.onme.presentation.scribble.ScribbleScreen
 import com.draw.onme.presentation.splash.SplashScreen
 import com.draw.onme.presentation.stencil.drawing.StencilDrawingScreen
 import com.draw.onme.presentation.stencil.gallery.StencilGalleryScreen
 import java.io.File
-
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import com.draw.onme.data.analytics.FirebaseAnalyticsTracker
-import com.draw.onme.domain.analytics.AnalyticsEvents
-import com.draw.onme.domain.analytics.AnalyticsTracker
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.draw.onme.presentation.analytics.LocalAnalyticsTracker
-import com.draw.onme.presentation.analytics.TrackScreenEngagement
 
 /**
  * Root composable hosting the app navigation stack between Onboarding,
@@ -118,7 +121,21 @@ fun DrawOnMeApp(
             }
 
             is AppScreen.Onboarding -> {
+                val latest by produceState<ColoringDraft?>(null, coloringDraftRepo, coloringBookRepo) {
+                    coloringDraftRepo.observeDrafts().collect {
+                        value = coloringBookRepo.latestUnfinished(it.values)
+                    }
+                }
                 OnboardingScreen(
+                    continueColoring = {
+                        latest?.let { draft ->
+                            coloringBookRepo.getPageById(draft.pageId)?.let { page ->
+                                ContinueColoring(page, draft) {
+                                    backStack = backStack + AppScreen.ColoringStudio(page.id)
+                                }
+                            }
+                        }
+                    },
                     onSelectFreeScribble = {
                         tracker.trackEvent("mode_selected", mapOf("mode" to "free_scribble"))
                         backStack = backStack + AppScreen.FreeScribble

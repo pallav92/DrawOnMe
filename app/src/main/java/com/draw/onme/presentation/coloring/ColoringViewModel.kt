@@ -53,6 +53,8 @@ class ColoringViewModel(
 
     /** Latest draft save; each save waits for the previous one so they reach disk in order. */
     private var saveJob: Job? = null
+    private var restoring = draftRepository != null
+    private var modeChosen = false
     private var wrongTaps = 0
     private var hasStartedDrawing = false
     private var feedbackJob: Job? = null
@@ -84,7 +86,9 @@ class ColoringViewModel(
         if (draftRepository != null) {
             viewModelScope.launch {
                 val saved = draftRepository.getDraft(pageId)
+                restoring = false
                 if (saved != null) {
+                    if (!modeChosen) saved.mode?.let { handleSelectColoringMode(it) }
                     _uiState.update { current ->
                         current.copy(
                             fills = saved.fills,
@@ -101,6 +105,9 @@ class ColoringViewModel(
 
     /** Only the first committed mark starts a drawing. This page's ViewModel survives gallery visits. */
     fun onAction(action: ColoringAction): Boolean {
+        if (restoring && (action is ColoringAction.TapCanvas || action is ColoringAction.StartStroke)) {
+            return false
+        }
         val before = _uiState.value
         when (action) {
             is ColoringAction.StudioOpened -> handleStudioOpened()
@@ -111,7 +118,10 @@ class ColoringViewModel(
             is ColoringAction.CancelStroke -> handleCancelStroke()
             is ColoringAction.SelectTool -> handleSelectTool(action.tool)
             is ColoringAction.SelectColor -> handleSelectColor(action.color)
-            is ColoringAction.SelectColoringMode -> handleSelectColoringMode(action.mode)
+            is ColoringAction.SelectColoringMode -> {
+                modeChosen = true
+                handleSelectColoringMode(action.mode)
+            }
             is ColoringAction.SetStrokeWidth -> handleSetStrokeWidth(action.width)
             is ColoringAction.Undo -> handleUndo()
             is ColoringAction.Redo -> handleRedo()
@@ -431,6 +441,7 @@ class ColoringViewModel(
         resetFeedback()
         if (draftRepository != null) {
             val state = _uiState.value
+            val editedAt = System.currentTimeMillis()
             val previousSave = saveJob
             saveJob = viewModelScope.launch {
                 previousSave?.join()
@@ -439,7 +450,9 @@ class ColoringViewModel(
                         pageId = pageId,
                         fills = state.fills,
                         strokes = state.strokes,
-                        customFills = state.customFills
+                        customFills = state.customFills,
+                        editedAt = editedAt,
+                        mode = state.coloringMode
                     )
                 )
             }

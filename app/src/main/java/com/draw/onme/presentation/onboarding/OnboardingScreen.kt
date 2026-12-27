@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.draw.onme.R
+import com.draw.onme.domain.model.ColoringArtworkConverter
+import com.draw.onme.domain.model.ColoringDraft
+import com.draw.onme.domain.model.ColoringPage
+import com.draw.onme.presentation.fridge.ArtworkThumbnailCanvas
 import com.draw.onme.ui.theme.DrawOnMeTheme
 
 /**
@@ -64,7 +69,8 @@ fun OnboardingScreen(
     onSelectColoringBook: () -> Unit,
     onSelectStencils: () -> Unit,
     onSelectFridge: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    continueColoring: @Composable () -> Unit = {}
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -84,16 +90,46 @@ fun OnboardingScreen(
                     onSelectFreeScribble = onSelectFreeScribble,
                     onSelectColoringBook = onSelectColoringBook,
                     onSelectStencils = onSelectStencils,
-                    onSelectFridge = onSelectFridge
+                    onSelectFridge = onSelectFridge,
+                    continueColoring = continueColoring
                 )
             } else {
                 OnboardingPortraitContent(
                     onSelectFreeScribble = onSelectFreeScribble,
                     onSelectColoringBook = onSelectColoringBook,
                     onSelectStencils = onSelectStencils,
-                    onSelectFridge = onSelectFridge
+                    onSelectFridge = onSelectFridge,
+                    continueColoring = continueColoring
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun ContinueColoring(page: ColoringPage, draft: ColoringDraft, onClick: () -> Unit) {
+    val preview = remember(page, draft) {
+        ColoringArtworkConverter.toSavedArtwork(page, draft.fills, draft.strokes, draft.customFills)
+    }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ArtworkThumbnailCanvas(
+                preview, Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+            )
+            Column(Modifier.weight(1f)) {
+                Text("Continue Coloring", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(page.title, style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
         }
     }
 }
@@ -140,16 +176,18 @@ private fun OnboardingPortraitContent(
     onSelectColoringBook: () -> Unit,
     onSelectStencils: () -> Unit,
     onSelectFridge: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    continueColoring: @Composable () -> Unit = {}
 ) {
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
         AppBrandHeader()
+        continueColoring()
 
         Column(
             modifier = Modifier
@@ -242,7 +280,8 @@ private fun OnboardingLandscapeContent(
     onSelectColoringBook: () -> Unit,
     onSelectStencils: () -> Unit,
     onSelectFridge: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    continueColoring: @Composable () -> Unit = {}
 ) {
     Row(
         modifier = modifier.fillMaxSize(),
@@ -253,11 +292,13 @@ private fun OnboardingLandscapeContent(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.SpaceAround,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AppBrandHeader()
+            continueColoring()
             ParentReassuranceBadge()
         }
 

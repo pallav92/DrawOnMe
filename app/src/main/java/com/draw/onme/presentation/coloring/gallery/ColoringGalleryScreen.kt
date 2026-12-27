@@ -79,8 +79,8 @@ fun ColoringGalleryScreen(
     val coroutineScope = rememberCoroutineScope()
     var drafts by remember { mutableStateOf<Map<String, ColoringDraft>>(emptyMap()) }
 
-    LaunchedEffect(Unit) {
-        drafts = draftRepository?.getAllDrafts() ?: emptyMap()
+    LaunchedEffect(draftRepository) {
+        draftRepository?.observeDrafts()?.collect { drafts = it }
     }
 
     val categories = remember { listOf(ALL_CATEGORIES) + repository.getCategories() }

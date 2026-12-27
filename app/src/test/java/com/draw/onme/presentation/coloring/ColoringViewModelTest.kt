@@ -489,4 +489,20 @@ class ColoringViewModelTest {
         }
         assertTrue("Unreachable numbers: $missed", missed.isEmpty())
     }
+
+    @Test
+    fun resumeRestoresFreeModeButNumbersShortcutOverridesItWithoutEditing() = runTest {
+        val drafts = FakeColoringDraftRepository()
+        val draft = ColoringDraft("happy_puppy", mapOf("head" to StrokeColor.Green),
+            editedAt = 12L, mode = ColoringMode.FREE)
+        drafts.savedDraft = draft
+        val resume = ColoringViewModel(draft.pageId, bookRepo, drafts)
+        val shortcut = ColoringViewModel(draft.pageId, bookRepo, drafts)
+        shortcut.onAction(ColoringAction.SelectColoringMode(ColoringMode.NUMBER))
+        advanceUntilIdle()
+        assertFalse(resume.uiState.value.isPaintByNumber)
+        assertTrue(shortcut.uiState.value.isPaintByNumber)
+        assertEquals(draft.fills, shortcut.uiState.value.fills)
+        assertEquals(draft, drafts.savedDraft)
+    }
 }

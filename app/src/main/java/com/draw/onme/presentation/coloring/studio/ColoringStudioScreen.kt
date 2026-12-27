@@ -277,7 +277,7 @@ fun ColoringStudioScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to Gallery",
+                        contentDescription = "Back",
                         modifier = Modifier.size(20.dp)
                     )
                 }
