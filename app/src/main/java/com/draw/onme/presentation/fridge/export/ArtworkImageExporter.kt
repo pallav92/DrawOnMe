@@ -17,8 +17,10 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import androidx.print.PrintHelper
 import com.draw.onme.domain.model.ArtworkBounds
+import com.draw.onme.domain.model.ColoringCollection
 import com.draw.onme.domain.model.ArtworkCropper
 import com.draw.onme.domain.model.DrawingTool
 import com.draw.onme.domain.model.SavedArtwork
@@ -377,6 +379,49 @@ object ArtworkImageExporter {
                 bitmap.recycle()
             }
         }
+    }
+
+    /** A single portrait bitmap lets PrintHelper fit the whole collection to the chosen paper. */
+    internal fun renderCollection(collection: ColoringCollection): Bitmap {
+        require(collection.isComplete)
+        val sheet = createBitmap(1800, 2280)
+        val canvas = Canvas(sheet)
+        canvas.drawColor(Color.WHITE)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            color = Color.rgb(32, 60, 84)
+            textSize = 86f
+        }
+        canvas.drawText(collection.title, 900f, 148f, text)
+        text.textSize = 44f
+        // Center one picture above a pair. Render a single tile at a time to bound peak memory.
+        collection.finished.forEachIndexed { index, artwork ->
+            val x = when (index) {
+                0 -> 900f
+                1 -> 465f
+                else -> 1335f
+            }
+            val top = if (index == 0) 200f else 1200f
+            val tile = renderToBitmap(artwork, targetWidth = 840, includeFooter = false)
+            val scale = minOf(1f, 860f / tile.height)
+            canvas.save()
+            canvas.translate(x, top + 430f)
+            canvas.scale(scale, scale)
+            canvas.drawBitmap(tile, -tile.width / 2f, -tile.height / 2f, null)
+            canvas.restore()
+            tile.recycle()
+            canvas.drawText(collection.pictures[index].page.title, x, top + 920f, text)
+        }
+        return sheet
+    }
+
+    suspend fun printCollection(context: Context, collection: ColoringCollection) {
+        check(PrintHelper.systemSupportsPrint())
+        val bitmap = withContext(Dispatchers.Default) { renderCollection(collection) }
+        PrintHelper(context).apply {
+            scaleMode = PrintHelper.SCALE_MODE_FIT
+        }.printBitmap("${collection.title} - DrawOnMe", bitmap) { bitmap.recycle() }
     }
 
     /**

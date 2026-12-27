@@ -212,6 +212,8 @@ fun DrawOnMeApp(
 
             is AppScreen.FridgeGallery -> {
                 FridgeGalleryScreen(
+                    book = coloringBookRepo,
+                    onOpenPage = { backStack = backStack + AppScreen.ColoringStudio(it) },
                     repository = repository,
                     onNavigateBack = popBack,
                     onStartNewDrawing = {

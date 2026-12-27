@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import com.draw.onme.domain.repository.ColoringBookRepository
+import com.draw.onme.domain.model.collections
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -91,11 +94,14 @@ import java.util.Locale
 @Composable
 fun FridgeGalleryScreen(
     repository: ArtworkRepository,
+    book: ColoringBookRepository,
+    onOpenPage: (String) -> Unit,
     onNavigateBack: () -> Unit,
     onStartNewDrawing: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val artworks by repository.observeArtworks().collectAsStateWithLifecycle()
+    val collections = remember(book, artworks) { book.collections(artworks) }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val tracker = com.draw.onme.presentation.analytics.LocalAnalyticsTracker.current
@@ -109,74 +115,76 @@ fun FridgeGalleryScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (artworks.isEmpty()) {
-            // Empty fridge state
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 160.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 68.dp,
+                bottom = 24.dp
+            ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CollectionShelf(collections, onOpenPage, onPreview = { previewArtwork = it })
+            }
+            if (artworks.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    // Empty fridge state
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                tracker.trackBlankPress("empty_fridge_tap", "fridge_gallery")
+                            }
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        tracker.trackBlankPress("empty_fridge_tap", "fridge_gallery")
-                    }
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(text = "🧊", fontSize = 64.sp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(text = "🧊", fontSize = 64.sp)
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                    Text(
-                        text = "The Fridge is Empty!",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                            Text(
+                                text = "The Fridge is Empty!",
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                    Text(
-                        text = "Draw something and tap 'Pin to Fridge' to hang your masterpiece here!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+                            Text(
+                                text = "Draw something and tap 'Pin to Fridge' to hang your masterpiece here!",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(24.dp))
 
-                    Button(
-                        onClick = onStartNewDrawing,
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text("Create Art Now 🎨", fontWeight = FontWeight.Bold)
+                            Button(
+                                onClick = onStartNewDrawing,
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text("Create Art Now 🎨", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 160.dp),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 68.dp,
-                    bottom = 24.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
+            } else {
                 items(
                     items = artworks,
                     key = { it.id }
@@ -234,7 +242,7 @@ fun FridgeGalleryScreen(
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "My Fridge Door 🖼️",
+                    text = "My Fridge 🖼️",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
